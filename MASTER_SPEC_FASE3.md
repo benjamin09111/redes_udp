@@ -1,4 +1,4 @@
-# MASTER_SPEC_FASE3.md — Especificación Técnica Maestra de Desarrollo (Fase 3)
+# MASTER_SPEC_FASE3.md — Especificación Técnica Maestra de Desarrollo (Fase 3 Final)
 ## CIT3435: Algoritmos de Ruteo y Redes Resilientes — UDP — Grupo 09
 ### Sistema de Ruteo Resiliente de UAV para Muestreo Atmosférico en Quintero–Puchuncaví
 
@@ -69,7 +69,7 @@ Eventos temporales que inhabilitan aristas o aumentan la tasa de falla $\lambda(
    * *Acción:* Si $\text{visibilidad} < \qty{1000}{m}$, **restricción dura** por infracción a la norma DAN 151.
 5. **A5 — Precipitación / Lluvia (Open-Meteo `precipitation`):**
    * *Efecto:* Lavado húmedo (*scavenging*) que limpia los contaminantes solubles ($\text{SO}_2$), dejando la muestra no representativa.
-   * *Acción:* Restricción no-go de misión. Aristas post-lluvia quedan marcadas con bandera de atmósfera lavada.
+   * *Acción:* **NO-GO absoluto de misión si llueve** ($> 0{,}1\,\text{mm/h}$). Aristas post-lluvia quedan marcadas con bandera de atmósfera lavada.
 
 ---
 
@@ -97,218 +97,83 @@ Valores fijos calibrados (registrados en `config/parametros.json`):
 *   $\lambda_{\text{viento}} = \mathbf{0{,}04}$ (viento en contra o cizalladura moderada).
 *   $\lambda_{\text{lluvia}} = \mathbf{0{,}03}$ (precipitación ligera activa).
 
-### 3.3 Clasificación Formal de Restricciones
-*   **Restricciones Duras (Poda de aristas $\E_{\text{factible}} \subset \E$):**
-    Una arista se elimina inmediatamente del grafo si:
-    1.  Interseca el radio de $\qty{50}{m}$ de una chimenea u obstáculo sin libramiento.
-    2.  Registra viento local $> \qty{12{,}0}{m/s}$.
-    3.  Registra visibilidad $< \qty{1000}{m}$ (niebla).
-    4.  Interseca el núcleo de exclusión de incendio ($\qty{180}{m}$ en contingencia simulada).
-*   **Restricciones Blandas (Modulables por el Usuario):**
-    El usuario en la web puede encender/apagar penalizaciones mediante un vector de checkboxes:
-    $$\mathbf{w} = [w_{\text{incendio}}, w_{\text{poblacion}}, w_{\text{telecom}}, w_{\text{viento}}, w_{\text{lluvia}}] \in \{0, 1\}^5$$
-    Por defecto, **todas están activadas ($\mathbf{w} = [1, 1, 1, 1, 1]$)**.
+---
+
+## 4. Las 4 Técnicas de Ruteo a Implementar y Mostrar en la Web (Ítem 6 de la Pauta)
+
+La interfaz web debe permitir **habilitar/deshabilitar individualmente desde un panel de control con checkboxes** las siguientes 4 rutas:
+
+### Técnica 1: Dijkstra Mono-criterio por Distancia (`pgr_dijkstra`)
+*   **Costo de arista:** Únicamente $L(e)$ en metros.
+*   **Implementación:** Llamada directa a `pgr_dijkstra` en pgRouting sobre el grafo completo.
+*   **Rol:** Línea base agnóstica al riesgo.
+
+### Técnica 2: Optimización Matemática Exacta (MILP con CPLEX / Gurobi / PuLP)
+*   **Formulación:** Modelo de flujo unitario entero mixto (Sección 7.2 del paper).
+*   **Función objetivo:** $\min \sum_{(i,j)} c_{ij} x_{ij}$, donde $c_{ij} = W(i,j)$ es el costo con riesgo.
+*   **Restricciones:**
+    1.  Conservación de flujo de $s$ a $d$.
+    2.  Autonomía máxima: $\sum_{(i,j)} L_{ij} x_{ij} \le \Lmax = 10{,}5\,\text{km}$.
+    3.  Poda de aristas bloqueadas (viento $>12\,\text{m/s}$, niebla $<1000\,\text{m}$, chimeneas): $x_{ij} \le a_{ij}$.
+    4.  Eliminación de subciclos (restricciones MTZ o Miller-Tucker-Zemlin).
+*   **Implementación:** Script en Python utilizando `pulp`, `cplex` o `gurobipy` que resuelva el problema y entregue la ruta óptima exacta.
+
+### Técnica 3: Dijkstra Multi-criterio Restringido (`pgr_dijkstra`)
+*   **Costo de arista:** Costo con riesgo $W(e) = L(e) + \beta H(e) - R(e)$.
+*   **Restricciones:** Filtrado dinámico en la cláusula SQL `WHERE` para excluir aristas bloqueadas.
+*   **Implementación:** Consulta a `pgr_dijkstra` sobre la vista filtrada en pgRouting.
+
+### Técnica 4: Metaheurística de Rutas Disímiles con Buffers PostGIS (Akgün et al. 2000 adaptado)
+*   **Generación de candidatas:** $M = 30$ iteraciones de penalización iterativa (IPM, factor $p_{\text{pen}} = 4{,}0$) sobre el costo con riesgo $W(e)$.
+*   **Filtros:** Descartar rutas que superen $\Lmax = 10{,}5\,\text{km}$ o excedan el $+30\,\%$ del costo de la mejor ruta.
+*   **Selección por Buffers:** Cálculo de disimilitud espacial en PostGIS mediante `ST_Buffer` de radio $r = \qty{200}{m}$ e índice de Jaccard ($D_{\text{buf}}$).
+*   **Salida:** Par redundante $\{P_1^*, P_2^*\}$ maximizando el desacoplamiento geográfico.
 
 ---
 
-## 4. Algoritmos de Ruteo a Implementar ($k = 2$)
+## 5. Simulación Estocástica de Fallas y Métrica de Resiliencia (Ítems 5, 7 y 8 de la Pauta)
 
-### A. Algoritmo 1: Línea Base Dijkstra ($k = 2$) — Pauta Ítem 8
-*Agnóstico al riesgo territorial. Usa ÚNICAMENTE distancia en km.*
+### 5.1 Modelado de Probabilidad de Falla por Arista y Nodo (Ítem 5)
+A partir de la tasa de riesgo $\lambda(e)$, la probabilidad de falla acumulada en la arista $e$ de longitud $L_{\text{km}}(e)$ es:
+$$P_{\text{falla}}(e) = 1 - \exp\left(-\lambda(e) \cdot L_{\text{km}}(e)\right)$$
+*El sistema debe generar un archivo (o endpoint JSON) `data/probabilidad_fallas.json` que liste la probabilidad $P_{\text{falla}}$ de cada arista y nodo.*
 
-1.  **Ruta Primaria $P_1^D$:**
-    $$P_1^D = \text{pgr\_dijkstra}(\G, s, d, \text{cost} = L(e), \text{reverse\_cost} = L(e))$$
-2.  **Penalización Iterativa (IPM):**
-    Multiplicar el costo de las aristas usadas por el factor $p_{\text{pen}} = 4{,}0$:
-    $$L'(e) = \begin{cases} 4{,}0 \cdot L(e) & \text{si } e \in P_1^D \\ L(e) & \text{si } e \notin P_1^D \end{cases}$$
-3.  **Ruta Secundaria $P_2^D$:**
-    $$P_2^D = \text{pgr\_dijkstra}(\G, s, d, \text{cost} = L'(e), \text{reverse\_cost} = L'(e))$$
-4.  Retornar el par $\{P_1^D, P_2^D\}$.
+### 5.2 Simulación Monte Carlo de Fallas con Números Aleatorios entre 0 y 100 (Ítem 7)
+En la interfaz web se debe habilitar un botón: **"Simular Escenario de Fallas (Monte Carlo)"**.
+*   Para cada arista activa $e$:
+    1.  Se genera un número aleatorio uniforme $u \in [0, 100]$.
+    2.  Si $u < (P_{\text{falla}}(e) \times 100)$, la arista **FALLA** y queda inhabilitada en el mapa (color rojo o tachada).
+    3.  Se verifica si la ruta calculada por cada una de las 4 técnicas logra llegar a destino.
+    4.  Si la ruta tiene al menos una arista caída, esa técnica **fracasa**, a menos que cuente con una ruta alternativa disímil (Técnica 4) que permanezca intacta.
 
----
-
-### B. Algoritmo 2: Propuesto — Akgün et al. (2000) Adaptado con Buffers PostGIS — Pauta Ítems 7 y 9
-*Multi-criterio, con riesgo $W(e)$, filtros físicos y disimilitud espacial por zonas de influencia.*
-
-#### Fase 1: Generación de Candidatas ($\mathcal{M}$)
-1.  Inicializar $\mathcal{M} \gets \emptyset$ y pesos $W^{(0)}(e) \gets W(e)$ para todo $e \in \E_{\text{factible}}$.
-2.  Para $m = 1, \dots, M$ (con $M = 30$ iteraciones):
-    *   Calcular $P_m = \text{pgr\_dijkstra}(\G_{\text{factible}}, s, d, \text{cost} = W^{(m-1)})$.
-    *   Si $P_m \neq \emptyset$, $P_m \notin \mathcal{M}$ y su longitud geométrica cumple $L(P_m) \leq \Lmax$ ($\qty{10,5}{km}$):
-        $$\mathcal{M} \gets \mathcal{M} \cup \{P_m\}$$
-    *   Penalizar las aristas usadas:
-        $$W^{(m)}(e) = \begin{cases} 4{,}0 \cdot W^{(m-1)}(e) & \text{si } e \in P_m \\ W^{(m-1)}(e) & \text{si } e \notin P_m \end{cases}$$
-
-#### Fase 2: Filtrado y Selección del Par de Máxima Disimilitud Espacial
-1.  **Ruta Primaria $P_1^*$:** La ruta de menor costo generalizado:
-    $$P_1^* = \arg\min_{P \in \mathcal{M}} W(P)$$
-2.  **Filtro de Tolerancia de Costo ($\beta_{\text{tol}} = 0{,}30$):**
-    $$\mathcal{M}_{\text{admisible}} = \{P \in \mathcal{M} \setminus \{P_1^*\} \mid W(P) \leq 1{,}30 \cdot W(P_1^*)\}$$
-3.  **Cálculo de Disimilitud por Buffers en PostGIS (Radio $r = \qty{200}{m}$):**
-    Para cada $P \in \mathcal{M}_{\text{admisible}}$, generar su buffer geodésico continuo:
-    $$B(P) = \text{ST\_Buffer}(P\text{::geography}, 200)$$
-    Calcular el índice de disimilitud espacial:
-    $$D_{\text{buf}}(P_1^*, P) = 1 - \frac{\text{ST\_Area}(\text{ST\_Intersection}(B(P_1^*), B(P)))}{\text{ST\_Area}(\text{ST\_Union}(B(P_1^*), B(P)))}$$
-4.  **Ruta Secundaria $P_2^*$:** La ruta que maximiza la disimilitud espacial con $P_1^*$:
-    $$P_2^* = \arg\max_{P \in \mathcal{M}_{\text{admisible}}} D_{\text{buf}}(P_1^*, P)$$
-5.  Retornar el par $\{P_1^*, P_2^*\}$.
+### 5.3 Métrica de Resiliencia y Despliegue en la Web (Ítem 8)
+Para cada técnica de ruteo, se calcula y despliega en la leyenda de la interfaz web:
+1.  **Nombre del Algoritmo / Técnica.**
+2.  **Tiempo de Cómputo** (en ms).
+3.  **Valor de Resiliencia Analítica $R$** (fórmula exacta Poisson):
+    $$R(P) = \exp\left(-\sum_{e \in P} \lambda(e) \cdot L_{\text{km}}(e)\right)$$
+    *(Para la Técnica 4 con $k=2$: $R(P_1, P_2) = S(E_C) [1 - (1-S(E_1))(1-S(E_2))]$).*
+4.  Indicador visual de **cuál de las técnicas fue la más resiliente**.
 
 ---
 
-## 5. Métrica de Resiliencia y Comparación (Pautas 10 y 11.2)
+## 6. Caso de Demostración Obligatorio para el Video (Ítem 9 de la Pauta)
 
-A **ambos pares de rutas** ($\{P_1^D, P_2^D\}$ y $\{P_1^*, P_2^*\}$) se les calcula la misma métrica de confiabilidad analítica:
-
-### 5.1 Descomposición Topológica del Par
-Para un par de rutas $\{P_1, P_2\}$:
-*   $E_C = P_1 \cap P_2$ (Aristas compartidas / comunes).
-*   $E_1 = P_1 \setminus P_2$ (Aristas exclusivas de la Ruta 1).
-*   $E_2 = P_2 \setminus P_1$ (Aristas exclusivas de la Ruta 2).
-
-### 5.2 Supervivencia de Tramos bajo Proceso de Poisson
-La probabilidad de que un conjunto de aristas $E$ sobreviva sin fallas es:
-$$S(E) = \exp\left(-\sum_{e \in E} \lambda(e) \cdot \frac{L(e)}{1000}\right)$$
-
-### 5.3 Confiabilidad Analítica Exacta del Par $R(P_1, P_2)$
-$$R(P_1, P_2) = S(E_C) \cdot \left[ 1 - \left(1 - S(E_1)\right) \left(1 - S(E_2)\right) \right]$$
-
-*   Si las rutas son idénticas ($E_1 = E_2 = \emptyset \implies R = S(E_C)$): Confiabilidad de una ruta simple.
-*   Si las rutas son totalmente disjuntas ($E_C = \emptyset \implies S(E_C) = 1$): Redundancia paralela perfecta.
-
-### 5.4 Diferencial de Resiliencia ($\Delta R$) — Pauta 11.2
-Para cada destino:
-$$\mathbf{\Delta R = R(P_1^*, P_2^*) - R(P_1^D, P_2^D)}$$
+El sistema debe tener precargado un **caso de estudio demostrativo claro** (para el video de Canvas y la Sección 9 del paper):
+*   **Origen:** `base_scer` (Aeródromo Quintero).
+*   **Destino:** `sinca_ventanas` (Ventanas Super-Sitio) o `campiche`.
+*   **Amenaza:** Activar el foco de incendio industrial en la Planta de Asfaltos Quintero ($\qty{180}{m}$ en el istmo) o ráfaga de viento $> 12\,\text{m/s}$ en el corredor central.
+*   **Resultado a Evidenciar:**
+    *   La Técnica 1 (Dijkstra Distancia) traza su ruta atravesando directamente el foco de incendio (ruta cortada / misión fallida).
+    *   La Técnica 2 (MILP) y Técnica 3 (Dijkstra multi-criterio) se desvían pero generan una sola ruta que queda al borde del bloqueo.
+    *   La Técnica 4 (Metaheurística disímil) entrega **dos rutas claramente separadas** (una por el corredor costero y otra de contingencia), demostrando que si la primaria falla en el istmo, la alternativa rodea la amenaza y completa la medición con éxito.
 
 ---
 
-## 6. Los 8 Destinos Oficiales de Evaluación
+## 7. Requerimientos de la Interfaz Web y Video (Ítems 1, 2, 3 y 4 de la Pauta)
 
-Origen fijo: `base_scer` (Aeródromo Quintero).
-
-| # | Código Destino | Nombre Destino | Categoría | Distancia Nominal | Estado Esperado en Fase 3 |
-|---|---|---|---|---|---|
-| 1 | `centro_quintero` | Centro Quintero | Urbano corto | $\qty{1,69}{km}$ | Factible. Dijkstra cruza $23\,\%$ en zona densa. |
-| 2 | `loncura` | Loncura | Residencial corto | $\qty{2,35}{km}$ | Factible. Desvío marítimo/costero. |
-| 3 | `sinca_quintero` | Quintero Super-Sitio | Receptor crítico | $\qty{2,35}{km}$ | **Caso estrella urbano:** Dijkstra expone $45{,}1\,\%$ en zona densa. |
-| 4 | `sur` | Sur Quintero | Borde costero | $\qty{3,74}{km}$ | Factible. Transición a zona rural. |
-| 5 | `la_greda` | La Greda | Rural / Fumigación | $\qty{6,71}{km}$ | Factible. Dijkstra pierde C2 en $49{,}6\,\%$. |
-| 6 | `sinca_ventanas` | Ventanas Super-Sitio | Industrial medio | $\qty{7,80}{km}$ | Factible. Dijkstra pierde C2 en $56{,}5\,\%$. |
-| 7 | `campiche` | Campiche | Industrial extendido | $\qty{9,53}{km}$ | Factible (límite). Dijkstra pierde C2 en $64{,}5\,\%$. |
-| 8 | `puchuncavi_centro`| Puchuncaví Centro | Control Negativo | $\qty{14,41}{km}$ | **INFACTIBLE por energía** ($> \qty{10,5}{km}$). El sistema debe rechazarlo. |
-
----
-
-## 7. Reparto de Tareas para el Equipo de Desarrollo (3 Personas)
-
-```
-+-----------------------------------------------------------------------------------------+
-|                                    MASTER ROADMAP FASE 3                                |
-+------------------------------------+------------------------------------+---------------+
-| PERSONA 1: Backend de Ruteo        | PERSONA 2: Lógica de Costos        | PERSONA 3: UI |
-| - Algoritmo Dijkstra k=2           | - Cálculo de Lambda(e) y W(e)      | - Mapa Leaflet|
-| - Algoritmo Akgün con buffers      | - Filtros Batería, Cota, Vel.      | - Selectores  |
-| - Integración PostGIS / pgRouting  | - Fórmula Resiliencia R y Delta R  | - Dashboard   |
-| - Exportador GeoJSON               | - Simulación Contingencia Asfaltos | - Gráficos    |
-+------------------------------------+------------------------------------+---------------+
-```
-
-### 👤 Persona 1: Motores de Ruteo y PostGIS
-1.  Crear `ruteo/motor_dijkstra_k2.py`: Genera el par Dijkstra $k=2$ sobre distancia pura mediante IPM ($p_{\text{pen}}=4{,}0$).
-2.  Crear `ruteo/motor_akgun_postgis.py`:
-    *   Generación de $M=30$ candidatas sobre $W(e)$.
-    *   Filtro de alcance ($\le \qty{10,5}{km}$) y tolerancia ($+30\,\% W$).
-    *   Función SQL / PostGIS para calcular `D_buf` con buffers de $\qty{200}{m}$.
-    *   Selección del par $\{P_1^*, P_2^*\}$.
-3.  Crear script de exportación que entregue las rutas en GeoJSON listo para el frontend.
-
-### 👤 Persona 2: Lógica de Costos, Física y Resiliencia
-1.  Crear `ruteo/calculo_costos.py`:
-    *   Cruce espacial de aristas con capas de metadata y amenazas activas.
-    *   Generación de $\lambda(e)$ y $W(e)$ con $\beta = 1000{,}0$.
-    *   Filtrado de restricciones duras (viento $> 12$, niebla $< 1000$, colisión).
-2.  Implementar `ruteo/metricas_resiliencia.py`:
-    *   Descomposición en $E_C, E_1, E_2$ y cálculo exacto de $R(P_1, P_2)$ y $\Delta R$.
-    *   Simulación del foco Planta Asfaltos Quintero ($\qty{180}{m}$, lat -32.7801, lon -71.4935) para comprobar la conmutación y supervivencia de la misión.
-3.  Validación de energía: $T_{\text{mision}} \le \qty{44}{min}$ y cota $z \le \min(120, 0{,}8 \cdot h_{\text{mix}})$.
-
-### 👤 Persona 3: Interfaz Web, Dashboard y Gráficos
-1.  Actualizar `sitio_web/index.html` y `app.js`:
-    *   Selectores de Origen (`base_scer`) y Destino (los 8 destinos).
-    *   Panel de checkboxes de restricciones blandas (con botón "Restablecer por defecto").
-    *   Pintar en Leaflet:
-        - Dijkstra $k=2$ en rojo/naranja discontinuo.
-        - Propuesto $k=2$ en verde/azul sólido con sombreado de buffer de $\qty{200}{m}$.
-        - Polígonos de amenazas activas (foco de incendio, celdas de niebla/viento) y manzanas densas.
-2.  Panel lateral de resultados en vivo (Pauta 11.2):
-    *   Tabla comparativa: Longitud, $\%$ zona densa, $\%$ sin C2, $R_{\text{base}}$, $R_{\text{propuesto}}$.
-    *   Badge destacado: **Diferencial de Resiliencia $\Delta R$**.
-3.  Generar script de gráficos Python (`scripts/generar_graficos_fase3.py`):
-    *   Gráfico de barras de $\Delta R$ en los 8 destinos.
-    *   Gráfico de dispersión de Disimilitud ($D_{\text{buf}}$) vs. Kilometraje.
-
----
-
-## 8. Formato de Salida Requerido (`sitio_web/data/resumen_fase3.json`)
-
-Para que el autor del paper pueda insertar los números finales en la Sección 9 de `main.tex`, el sistema debe exportar un JSON con esta estructura exacta:
-
-```json
-{
-  "metadata": {
-    "fecha_ejecucion": "2026-11-XXT...",
-    "beta": 1000.0,
-    "buffer_m": 200.0,
-    "tolerancia_pct": 30.0,
-    "L_max_km": 10.5
-  },
-  "destinos": {
-    "quintero_supersitio": {
-      "dijkstra": {
-        "k1_longitud_km": 2.35,
-        "k2_longitud_km": 2.48,
-        "saltos": 9,
-        "tiempo_vuelo_min": 2.6,
-        "desnivel_m": -10.0,
-        "km_zona_densa": 1.06,
-        "pct_zona_densa": 45.1,
-        "km_sin_c2": 0.0,
-        "pct_sin_c2": 0.0,
-        "disimilitud_buffers_pct": 17.6,
-        "resiliencia_R": 0.742
-      },
-      "propuesto": {
-        "k1_longitud_km": 2.61,
-        "k2_longitud_km": 2.89,
-        "saltos": 11,
-        "tiempo_vuelo_min": 2.9,
-        "desnivel_m": -8.0,
-        "km_zona_densa": 0.12,
-        "pct_zona_densa": 4.6,
-        "km_sin_c2": 0.0,
-        "pct_sin_c2": 0.0,
-        "disimilitud_buffers_pct": 85.9,
-        "resiliencia_R": 0.968
-      },
-      "diferencial_delta_R": 0.226,
-      "mision_exitosa_bajo_estres": {
-        "dijkstra": false,
-        "propuesto": true
-      }
-    }
-  }
-}
-```
-
----
-
-## 9. Checklist de Aceptación para Dar por Cerrada la Fase 3
-
-- [ ] Contenedor Docker `db` corriendo con PostGIS 3.4 y pgRouting 3.6.
-- [ ] Tablas espaciales con índices GiST activos y sin violaciones de integridad referencial.
-- [ ] Ejecución de Dijkstra $k=2$ basada estrictamente en longitud.
-- [ ] Ejecución de Akgün adaptado $k=2$ con cálculo de buffers en PostGIS y filtro de $10{,}5\,\text{km}$.
-- [ ] Rechazo automático de la ruta a Puchuncaví Centro ($14{,}41\,\text{km}$) por agotamiento de batería.
-- [ ] Interfaz web interactiva operativa que muestra ambos pares y el badge $\Delta R$.
-- [ ] Archivo `resumen_fase3.json` generado para actualizar las tablas de `main.tex`.
-- [ ] Suite de 57 tests en `pytest` pasando en verde.
-
+1.  **Ejecución desde `main.py` / Docker:** Documentado y reproducible mediante `docker compose up -d` y `python main.py`.
+2.  **Rutas Realistas:** Las aristas no atraviesan cerros ni vuelan a cotas imposibles (revisado por SRTM y DAN 151).
+3.  **Parámetros de Entrada:** Selectores de Origen, Destino y checkboxes de restricciones en panel lateral.
+4.  **Capas Visibles:** Popups en nodos SINCA y chimeneas para ver valores numéricos; polígonos sombreados para zonas de amenaza e incendio; checkboxes para prender/apagar capas.
+5.  **Selector de Rutas:** Checkboxes independientes para prender y apagar las 4 rutas generadas (Dijkstra distancia, MILP, Dijkstra multi-criterio, Metaheurística).
