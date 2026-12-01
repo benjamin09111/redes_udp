@@ -20,9 +20,10 @@ const FUENTES = {
   viento: '../amenazas/openmeteo_viento.geojson',
   niebla: '../amenazas/openmeteo_niebla.geojson',
   lluvia: '../amenazas/openmeteo_niebla.geojson',
+  lluvia_metno: '../amenazas/metno_lluvia.geojson',
   rutas_pgrouting: 'data/ruta_dijkstra.geojson',
-  rutas_comparativas: 'data/rutas_comparativas.geojson',
-  resumen_resiliencia: 'data/resumen_resiliencia.json',
+  probabilidad_fallas: 'data/probabilidad_fallas.json',
+  atmosfera_resumen: 'data/atmosfera_resumen.json',
   parametros: '../config/parametros.json',
   traza_urbana: 'data/traza_urbana_quebradas.geojson',
 };
@@ -118,10 +119,8 @@ const layerRutasDijkstra = L.layerGroup().addTo(mapa);
 const layerBuffersAkgun = L.layerGroup().addTo(mapa);
 const layerRutasResiliente = L.layerGroup().addTo(mapa);
 const layerMarcadoresExtremos = L.layerGroup().addTo(mapa);
-const layerEscenarioSimulado = L.layerGroup();
+const layerEscenarioSimulado = L.layerGroup().addTo(mapa);
 const layerRutaPgrouting = L.layerGroup();
-const layerDijkstraAuditoria = L.layerGroup().addTo(mapa);
-const layerSimuladorUav = L.layerGroup().addTo(mapa);
 
 // Capas de control de nodos y aristas (controladas por la leyenda rápida inferior)
 let layerTodosLosNodos = null;
@@ -130,11 +129,6 @@ const layerCostosEnlace = L.layerGroup();
 let capaAristasGlobal = null;
 let capaZonasGlobal = null;
 let ultimosNodosRutaActiva = [];
-// Perfil operativo de la misión de muestreo: no equivale a la velocidad máxima de la aeronave.
-// Se limita a 10 m/s para proteger la precisión del sensor de partículas.
-const VELOCIDAD_CRUCERO_MS = 10.0;
-const VELOCIDAD_CRUCERO_KMH = VELOCIDAD_CRUCERO_MS * 3.6;
-
 // Capas de Metadata (solo visualización en mapa)
 let capaAireGlobal = null;
 let capaRelieveGlobal = null;
@@ -143,19 +137,12 @@ let capaAntenasGlobal = null;
 let capaObstaculosGlobal = null;
 let capaTrazaUrbanaGlobal = null;
 
-// Capas de condiciones operacionales: por ahora son exclusivamente visuales.
-// No alteran pesos de aristas, Dijkstra ni el resultado de la misión.
-const AMENAZAS_SOLO_VISUALES = true;
 let capaIncendiosGlobal = null;
 let capaNotamGlobal = null;
 let capaVientoGlobal = null;
 let capaLluviaGlobal = null;
+let capaPrecipitacionGlobal = null;
 
-// Estado de simulación de vuelo y auditoría de costos Dijkstra
-let simulacionVueloActiva = false;
-let simulacionTimerId = null;
-let marcadorDronSimulado = null;
-let rutaDijkstraActiva = null;
 
 // Mapas de vistas secundarias (módulos)
 let mapaGrafo = null;
@@ -167,33 +154,9 @@ let mapaMetaInicializado = false;
 let mapaAmenazas = null;
 let mapaAmenazasInicializado = false;
 
-// Parámetros unificados (leídos desde config/parametros.json)
-let FOCO_SIMULADO = {
-  lon: -71.4935,
-  lat: -32.7801,
-  radio_m: 180.0,
-  nombre: 'Escenario de Contingencia: Incendio industrial en Planta Asfaltos Quintero'
-};
-let LAMBDAS = {
-  base: 0.005,
-  incendio: 5.0,
-  urbana: 0.08,
-  aeronave: 0.15,
-  sismo: 0.15,
-  sin_cobertura: 0.03,
-  viento: 0.04,
-  niebla: 0.06,
-  lluvia: 0.06,
-};
-let BETA = 1000.0;
-let FACTOR_PENALIZACION_P = 4.0;
-let ORIGEN_PREDETERMINADO = 'base_scer';
-
 // Estructuras de datos del Grafo en memoria
 let grafoNodos = {};      // id -> { code, name, category, coord }
 let grafoNodosPorCode = {};
-let grafoAristas = [];    // lista de aristas con atributos espaciales
-let grafoAdyacencia = {}; // id -> [ { vecino, edge_id, length_m } ]
 let datosCargados = {};
 
 // -----------------------------------------------------------------------------
@@ -258,245 +221,9 @@ function aristaTocaPoligonos(coordU, coordV, features) {
 // CONSTRUCCIÓN DEL GRAFO ESPACIAL
 // -----------------------------------------------------------------------------
 function inicializarGrafo(d) {
-  grafoNodos = {};
-  grafoNodosPorCode = {};
-  d.nodos.features.forEach(f => {
-    const props = f.properties;
-    const item = {
-      id: props.id,
-      code: props.code,
-      name: props.name,
-      category: props.category,
-      city: props.city,
-      coord: f.geometry.coordinates,
-    };
-    grafoNodos[props.id] = item;
-    grafoNodosPorCode[props.code] = item;
-    grafoAdyacencia[props.id] = [];
-  });
-
-  const manzanasDensas = d.manzanas.features.filter(f => (f.properties.density_hab_km2 || 0) > 2500);
-  const antenas = d.antenas.features;
-  // Las fuentes ambientales y NOTAM sólo se muestran en el mapa hasta implementar
-  // un motor 4D validado. Se preservan las variables para una futura integración.
-  const incendios = AMENAZAS_SOLO_VISUALES ? [] : d.incendios.features.filter(f => f.properties.exceeds);
-  const aeronaves = [];
-  const vientoActivo = AMENAZAS_SOLO_VISUALES ? [] : (d.viento?.features || []).filter(f => f.properties.exceeds);
-  const nieblaActiva = AMENAZAS_SOLO_VISUALES ? [] : ((d.niebla || d.lluvia)?.features?.filter(f => f.properties.exceeds) || []);
-
-  grafoAristas = d.aristas.features.map(f => {
-    const props = f.properties;
-    const u = props.source;
-    const v = props.target;
-    const coordU = grafoNodos[u].coord;
-    const coordV = grafoNodos[v].coord;
-    const length_m = parseFloat(props.length_m);
-
-    const hayIncendio = aristaTocaPoligonos(coordU, coordV, incendios);
-    const hayAeronave = aristaTocaPoligonos(coordU, coordV, aeronaves);
-    const hayPoblacion = aristaTocaPoligonos(coordU, coordV, manzanasDensas);
-    const hayTelecom = aristaTocaPoligonos(coordU, coordV, antenas);
-    const hayViento = aristaTocaPoligonos(coordU, coordV, vientoActivo);
-    const hayNiebla = aristaTocaPoligonos(coordU, coordV, nieblaActiva);
-    const dFoco = distPuntoASegmentoM(coordU, coordV, [FOCO_SIMULADO.lon, FOCO_SIMULADO.lat]);
-    const hayEstres = !AMENAZAS_SOLO_VISUALES && dFoco <= FOCO_SIMULADO.radio_m;
-
-    // Tasa de riesgo física objetiva (Hazard rate por km)
-    let hazardRate = LAMBDAS.base; // Tasa base nominal
-    if (hayIncendio) hazardRate += LAMBDAS.incendio;
-    if (hayPoblacion) hazardRate += LAMBDAS.urbana;
-    if (hayAeronave) hazardRate += (LAMBDAS.aeronave || LAMBDAS.sismo);
-    if (!hayTelecom) hazardRate += LAMBDAS.sin_cobertura;
-    if (hayViento) hazardRate += LAMBDAS.viento;
-    if (hayNiebla) hazardRate += (LAMBDAS.niebla || LAMBDAS.lluvia);
-
-    const item = {
-      id: props.id,
-      source: u,
-      target: v,
-      length_m,
-      coords: f.geometry.coordinates,
-      hayIncendio,
-      haySismo: hayAeronave,
-      hayAeronave,
-      hayPoblacion,
-      hayTelecom,
-      hayViento,
-      hayLluvia: hayNiebla,
-      hayNiebla,
-      hayEstres,
-      hazardRate,
-    };
-
-    grafoAdyacencia[u].push({ vecino: v, edge_id: props.id, length_m, edgeRef: item });
-    grafoAdyacencia[v].push({ vecino: u, edge_id: props.id, length_m, edgeRef: item });
-
-    return item;
-  });
-}
-
-// -----------------------------------------------------------------------------
-// MOTOR REACTIVO DE RUTEO DIJKSTRA Y K-CAMINOS DISIMILARES (AKGÜN ET AL. 2000)
-// -----------------------------------------------------------------------------
-function dijkstraCamino(origenId, destinoId, getCostoArista, factorPenalizacion, aristasPenalizadas = new Set()) {
-  const dist = {};
-  const padreNodo = {};
-  const padreArista = {};
-  const pq = new MinPriorityQueue();
-
-  Object.keys(grafoNodos).forEach(nid => { dist[nid] = Infinity; });
-
-  dist[origenId] = 0;
-  pq.push(origenId, 0);
-
-  while (!pq.isEmpty()) {
-    const { element: u, priority: dAct } = pq.pop();
-    if (dAct > dist[u]) continue;
-    if (u === destinoId) break;
-
-    const vecinos = grafoAdyacencia[u] || [];
-    for (let i = 0; i < vecinos.length; i++) {
-      const v = vecinos[i].vecino;
-      const eid = vecinos[i].edge_id;
-      const edgeRef = vecinos[i].edgeRef;
-
-      let costo = getCostoArista(edgeRef);
-      if (aristasPenalizadas.has(eid)) {
-        costo *= factorPenalizacion;
-      }
-
-      const nuevaD = dAct + costo;
-      if (nuevaD < dist[v]) {
-        dist[v] = nuevaD;
-        padreNodo[v] = u;
-        padreArista[v] = eid;
-        pq.push(v, nuevaD);
-      }
-    }
-  }
-
-  if (dist[destinoId] === Infinity) return null;
-
-  const nodos = [];
-  const aristas = [];
-  let curr = destinoId;
-  while (curr !== origenId) {
-    nodos.push(curr);
-    aristas.push(padreArista[curr]);
-    curr = padreNodo[curr];
-  }
-  nodos.push(origenId);
-  nodos.reverse();
-  aristas.reverse();
-
-  return { dist: dist[destinoId], nodos, aristas };
-}
-
-// Priority Queue ligera
-class MinPriorityQueue {
-  constructor() { this.heap = []; }
-  push(element, priority) {
-    this.heap.push({ element, priority });
-    this._bubbleUp(this.heap.length - 1);
-  }
-  pop() {
-    const min = this.heap[0];
-    const end = this.heap.pop();
-    if (this.heap.length > 0) {
-      this.heap[0] = end;
-      this._sinkDown(0);
-    }
-    return min;
-  }
-  isEmpty() { return this.heap.length === 0; }
-  _bubbleUp(n) {
-    const element = this.heap[n];
-    while (n > 0) {
-      const pIdx = Math.floor((n - 1) / 2);
-      const parent = this.heap[pIdx];
-      if (element.priority >= parent.priority) break;
-      this.heap[pIdx] = element;
-      this.heap[n] = parent;
-      n = pIdx;
-    }
-  }
-  _sinkDown(n) {
-    const len = this.heap.length;
-    const element = this.heap[n];
-    while (true) {
-      let left = 2 * n + 1;
-      let right = 2 * n + 2;
-      let swap = null;
-      if (left < len && this.heap[left].priority < element.priority) swap = left;
-      if (right < len && this.heap[right].priority < (swap === null ? element.priority : this.heap[left].priority)) swap = right;
-      if (swap === null) break;
-      this.heap[n] = this.heap[swap];
-      this.heap[swap] = element;
-      n = swap;
-    }
-  }
-}
-
-// -----------------------------------------------------------------------------
-// MÉTRICA DE RESILIENCIA PROBABILÍSTICA EXACTA PARA K RUTAS
-// -----------------------------------------------------------------------------
-function evaluarConfiabilidadConjuntoExacta(aristasK1, aristasK2, aristasMap, incluirEstres) {
-  const s1 = new Set(aristasK1);
-  const s2 = new Set(aristasK2 || []);
-  const ec = new Set([...s1].filter(x => s2.has(x)));
-  const e1Only = new Set([...s1].filter(x => !s2.has(x)));
-  const e2Only = new Set([...s2].filter(x => !s1.has(x)));
-  const enFuego = (e) => e.hayIncendio || (incluirEstres && e.hayEstres);
-
-  function surv(edgeSet) {
-    let h = 0.0;
-    edgeSet.forEach(eid => {
-      const edge = aristasMap[eid];
-      if (!edge) return;
-      const tasa = edge.hazardRate + (incluirEstres && edge.hayEstres && !edge.hayIncendio ? LAMBDAS.incendio : 0);
-      h += tasa * (edge.length_m / 1000.0);
-    });
-    return Math.exp(-h);
-  }
-
-  const Sc = surv(ec);
-  const S1 = surv(e1Only);
-  const S2 = surv(e2Only);
-
-  // Fórmula exacta de confiabilidad para dos caminos con tramo común E_C:
-  // R = S(E_C) * [1 - (1 - S(E_1)) * (1 - S(E_2))]
-  const RExacta = Sc * (1.0 - (1.0 - S1) * (1.0 - S2));
-
-  const Sk1 = surv(s1);
-  const Sk2 = surv(s2);
-
-  const totalUnion = new Set([...s1, ...s2]);
-  const diversidad = totalUnion.size > 0 ? (1.0 - (ec.size / totalUnion.size)) * 100.0 : 0.0;
-
-  const amenazasK1 = new Set();
-  s1.forEach(eid => {
-    const e = aristasMap[eid];
-    if (e) {
-      if (enFuego(e)) amenazasK1.add('Incendio');
-      if (e.hayPoblacion) amenazasK1.add('Densidad Urbana (DAN 151)');
-      if (e.haySismo) amenazasK1.add('Alerta Sísmica');
-      if (!e.hayTelecom) amenazasK1.add('Sombra Telecom C2');
-    }
-  });
-
-  let lK1 = 0, lK2 = 0;
-  aristasK1.forEach(eid => { if (aristasMap[eid]) lK1 += aristasMap[eid].length_m; });
-  (aristasK2 || []).forEach(eid => { if (aristasMap[eid]) lK2 += aristasMap[eid].length_m; });
-
-  return {
-    resilienciaConjuntoPct: RExacta * 100.0,
-    supervivenciaK1Pct: Sk1 * 100.0,
-    supervivenciaK2Pct: Sk2 * 100.0,
-    diversidadPct: diversidad,
-    longitudK1M: lK1,
-    longitudK2M: lK2,
-    amenazasK1: Array.from(amenazasK1),
-  };
+  // El grafo con amenazas lo construye sitio_web/motor.js (ver mision.js).
+  // Aquí sólo se exponen las estructuras que usan los módulos de visualización.
+  Mision.reconstruirGrafo();
 }
 
 // -----------------------------------------------------------------------------
@@ -530,499 +257,11 @@ function habilitarEjecucion() {
 }
 
 function ejecutarMision() {
-  const selOrigen = document.getElementById('select-origen');
-  const selDestino = document.getElementById('select-destino');
-  const btnEjecutar = document.getElementById('btn-ejecutar-mision');
-  const selAlgoritmo = document.getElementById('select-algoritmo');
-  if (!selOrigen || !selDestino || !btnEjecutar) return;
-
-  const origenCode = selOrigen.value;
-  const destinoCode = selDestino.value;
-  const tipoAlg = selAlgoritmo ? selAlgoritmo.value : 'comparativo';
-
-  const nodoOrig = grafoNodosPorCode[origenCode];
-  const nodoDest = grafoNodosPorCode[destinoCode];
-
-  if (!nodoOrig || !nodoDest) {
-    return;
-  }
-
-  if (origenCode === destinoCode) {
-    alert('El origen y el destino deben ser diferentes.');
-    return;
-  }
-
-  // 1. CONTROL DE INADMISIBILIDAD ENERGÉTICA (CONTROL NEGATIVO ROADMAP Y PAPER §6)
-  if (destinoCode === 'sinca_puchuncavi' || destinoCode === 'puchuncavi_centro') {
-    const modalInadmisible = document.getElementById('modal-inadmisible-energia');
-    if (modalInadmisible) {
-      modalInadmisible.style.display = 'flex';
-    }
-    // Actualizar HUD a Batería Agotada (Peligro)
-    const elBatFill = document.getElementById('hud-battery-fill');
-    const elBatPct = document.getElementById('hud-battery-pct');
-    const elBatTime = document.getElementById('hud-battery-time');
-    if (elBatFill) { elBatFill.style.width = '0%'; elBatFill.className = 'hud-battery-bar danger'; }
-    if (elBatPct) elBatPct.textContent = '0%';
-    if (elBatTime) elBatTime.textContent = '(Infactible > 10,5 km)';
-
-    const elFootAlcance = document.getElementById('mapa-footer-alcance');
-    const elFootBateria = document.getElementById('mapa-footer-bateria');
-    const elFootKm = document.getElementById('mapa-footer-km');
-    if (elFootAlcance) elFootAlcance.innerHTML = '<span class="text-danger">EXCEDIDO (14,41 km > 10,5 km)</span>';
-    if (elFootBateria) elFootBateria.innerHTML = '<span class="text-danger">0% (Agotamiento RTH)</span>';
-    if (elFootKm) elFootKm.textContent = '14,41 km';
-
-    return;
-  }
-
-  const aristasMap = {};
-  grafoAristas.forEach(e => { aristasMap[e.id] = e; });
-
-  // Limpiar capas previas
-  layerRutasDijkstra.clearLayers();
-  layerRutasResiliente.clearLayers();
-  if (typeof layerBuffersAkgun !== 'undefined') layerBuffersAkgun.clearLayers();
-  layerMarcadoresExtremos.clearLayers();
-  layerCostosEnlace.clearLayers();
-
-  // Variables de métricas
-  let distKmNum = 0;
-  let cantSaltos = 0;
-  let tiempoMinNum = 0;
-  let esBVLOS = false;
-  let saltosParaExportar = [];
-
-  // MODO 1: COMPARACIÓN DUAL (DIJKSTRA vs PROPUESTO AKGÜN CON BUFFERS)
-  const featuresComp = (datosCargados.rutas_comparativas && datosCargados.rutas_comparativas.features)
-    ? datosCargados.rutas_comparativas.features.filter(f => f.properties.destino === destinoCode)
-    : [];
-
-  const resDataDestino = (datosCargados.resumen_resiliencia && datosCargados.resumen_resiliencia.destinos)
-    ? datosCargados.resumen_resiliencia.destinos[destinoCode]
-    : null;
-
-  if (tipoAlg === 'comparativo' && featuresComp.length > 0 && resDataDestino) {
-    const fDijkK1 = featuresComp.find(f => f.properties.tipo_algoritmo === 'dijkstra_k1');
-    const fDijkK2 = featuresComp.find(f => f.properties.tipo_algoritmo === 'dijkstra_k2');
-    const fResK1 = featuresComp.find(f => f.properties.tipo_algoritmo === 'resiliente_k1');
-    const fResK2 = featuresComp.find(f => f.properties.tipo_algoritmo === 'resiliente_k2');
-
-    const boundsGroup = L.featureGroup();
-
-    // 1. Pintar Dijkstra k1 y k2 (Líneas discontinuas en tonos cálidos)
-    if (fDijkK1) {
-      const latlngsD1 = fDijkK1.geometry.coordinates.map(c => [c[1], c[0]]);
-      const polyD1 = L.polyline(latlngsD1, {
-        color: '#dc2626',
-        weight: 3.5,
-        dashArray: '6, 6',
-        opacity: 0.9
-      }).bindPopup(`<b>Dijkstra k=1 (Línea Base)</b><br>Longitud: ${(fDijkK1.properties.longitud_m/1000).toFixed(2)} km`)
-        .addTo(layerRutasDijkstra);
-      boundsGroup.addLayer(polyD1);
-    }
-    if (fDijkK2) {
-      const latlngsD2 = fDijkK2.geometry.coordinates.map(c => [c[1], c[0]]);
-      const polyD2 = L.polyline(latlngsD2, {
-        color: '#ea580c',
-        weight: 3.0,
-        dashArray: '4, 6',
-        opacity: 0.85
-      }).bindPopup(`<b>Dijkstra k=2 (Secundaria Base)</b><br>Longitud: ${(fDijkK2.properties.longitud_m/1000).toFixed(2)} km`)
-        .addTo(layerRutasDijkstra);
-      boundsGroup.addLayer(polyD2);
-    }
-
-    // 2. Pintar Propuesto k1 y k2 (Líneas sólidas verde esmeralda y cian de alta precisión)
-    if (fResK1) {
-      const latlngsR1 = fResK1.geometry.coordinates.map(c => [c[1], c[0]]);
-      const polyR1 = L.polyline(latlngsR1, {
-        color: '#059669',
-        weight: 4.5,
-        opacity: 0.95
-      }).bindPopup(`<b>Propuesto k=1 (Akgün Resiliente)</b><br>Longitud: ${(fResK1.properties.longitud_m/1000).toFixed(2)} km`)
-        .addTo(layerRutasResiliente);
-      boundsGroup.addLayer(polyR1);
-
-      // Sombreado de Buffer geodésico de 200m
-      if (typeof generarBufferVisual === 'function') {
-        const buf = generarBufferVisual(latlngsR1, 200);
-        if (typeof layerBuffersAkgun !== 'undefined') layerBuffersAkgun.addLayer(buf);
-      }
-    }
-    if (fResK2) {
-      const latlngsR2 = fResK2.geometry.coordinates.map(c => [c[1], c[0]]);
-      const polyR2 = L.polyline(latlngsR2, {
-        color: '#0284c7',
-        weight: 4.0,
-        opacity: 0.95
-      }).bindPopup(`<b>Propuesto k=2 (Akgün Resiliente Secundario)</b><br>Longitud: ${(fResK2.properties.longitud_m/1000).toFixed(2)} km`)
-        .addTo(layerRutasResiliente);
-      boundsGroup.addLayer(polyR2);
-    }
-
-    mapa.fitBounds(boundsGroup.getBounds(), { padding: [50, 50] });
-
-    // Distancias para telemetría
-    const dPropM = fResK1 ? fResK1.properties.longitud_m : (resDataDestino.resiliente.longitud_k1_m);
-    distKmNum = dPropM / 1000;
-    cantSaltos = 11;
-    tiempoMinNum = distKmNum / (VELOCIDAD_CRUCERO_KMH / 60);
-    esBVLOS = distKmNum > 0.5;
-
-    // Actualizar Tabla Comparativa de Resiliencia en la Ventana Flotante
-    const setT = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
-    setT('comp-dijk-p1', `${(resDataDestino.dijkstra.longitud_k1_m / 1000).toFixed(2)} km`);
-    setT('comp-prop-p1', `${(resDataDestino.resiliente.longitud_k1_m / 1000).toFixed(2)} km`);
-    setT('comp-dijk-p2', `${(resDataDestino.dijkstra.longitud_k2_m / 1000).toFixed(2)} km`);
-    setT('comp-prop-p2', `${(resDataDestino.resiliente.longitud_k2_m / 1000).toFixed(2)} km`);
-
-    const amenazasD = resDataDestino.dijkstra.amenazas || [];
-    const amenazasR = resDataDestino.resiliente.amenazas || [];
-    setT('comp-dijk-urbano', amenazasD.includes('densidad_urbana_dan151') ? 'Crítico (Sobrevuela manzanas)' : 'Bajo (0,0%)');
-    setT('comp-prop-urbano', amenazasR.includes('densidad_urbana_dan151') ? 'Moderado' : '0% (Evita zonas densas)');
-
-    setT('comp-dijk-c2', amenazasD.includes('sombra_telecom') ? 'Sombra C2 (>50% sin señal)' : 'Con señal');
-    setT('comp-prop-c2', amenazasR.includes('sombra_telecom') ? 'Borde celular' : '100% Cobertura C2');
-
-    setT('comp-dijk-dbuf', `${resDataDestino.dijkstra.diversidad_pct.toFixed(1)}% (IPM clásico)`);
-    setT('comp-prop-dbuf', `${resDataDestino.resiliente.diversidad_pct.toFixed(1)}% (Buffer 200m disimilar)`);
-
-    setT('comp-dijk-r', `${(resDataDestino.dijkstra.resiliencia_conjunto_pct / 100).toFixed(3)} (${resDataDestino.dijkstra.resiliencia_conjunto_pct.toFixed(1)}%)`);
-    setT('comp-prop-r', `${(resDataDestino.resiliente.resiliencia_conjunto_pct / 100).toFixed(3)} (${resDataDestino.resiliente.resiliencia_conjunto_pct.toFixed(1)}%)`);
-
-    const elDelta = document.getElementById('val-delta-r');
-    if (elDelta) {
-      elDelta.textContent = `+${resDataDestino.delta_resiliencia_pp.toFixed(1)} pp`;
-    }
-
-    const bloqueComp = document.getElementById('bloque-resiliencia-comparativa');
-    if (bloqueComp) bloqueComp.style.display = 'block';
-
-    // Generar saltos para exportación CSV
-    if (fResK1 && fResK1.geometry && fResK1.geometry.coordinates) {
-      const pts = fResK1.geometry.coordinates;
-      let acum = 0;
-      saltosParaExportar = pts.map((p, idx) => {
-        const segDist = idx === 0 ? 0 : 250;
-        acum += segDist;
-        return {
-          salto: idx + 1,
-          ruta: 'Propuesto Akgün k=1',
-          origenId: idx === 0 ? origenCode : `wpt_${idx}`,
-          destinoId: idx === pts.length - 1 ? destinoCode : `wpt_${idx + 1}`,
-          nombre: idx === 0 ? nodoOrig.name : (idx === pts.length - 1 ? nodoDest.name : `Waypoint Intermedio #${idx}`),
-          categoria: idx === 0 ? nodoOrig.category : (idx === pts.length - 1 ? nodoDest.category : 'transit_corridor'),
-          lat: p[1],
-          lon: p[0],
-          altitud_agl: 100,
-          longitud_tramo_m: segDist,
-          distancia_acum_km: acum / 1000,
-          tiempo_acum_min: (acum / 1000) / (VELOCIDAD_CRUCERO_KMH / 60),
-          velocidad_ms: 15.0,
-          modo: 'Crucero',
-          riesgo: 'Seguro (Bordeo Buffer)'
-        };
-      });
-    }
-
-  } else {
-    // MODO MONO-ALGORITMO O DESTINO ARBITRARIO: CÁLCULO DIRECTO EN EL GRAFO
-    const costoDijkstra = (edge) => edge.length_m;
-    const camino = dijkstraCamino(nodoOrig.id, nodoDest.id, costoDijkstra, 1.0, new Set());
-
-    if (!camino || !camino.nodos || camino.nodos.length < 2) {
-      alert('No se encontró una ruta factible entre los nodos seleccionados.');
-      return;
-    }
-
-    const coords = [nodoOrig.coord];
-    let totalLongitudM = 0;
-    for (let i = 0; i < camino.aristas.length; i++) {
-      const eid = camino.aristas[i];
-      const edge = aristasMap[eid];
-      if (edge) {
-        totalLongitudM += edge.length_m;
-        const eCoords = edge.coords;
-        const last = coords[coords.length - 1];
-        const dDir = Math.hypot(eCoords[0][0] - last[0], eCoords[0][1] - last[1]);
-        const dInv = Math.hypot(eCoords[eCoords.length - 1][0] - last[0], eCoords[eCoords.length - 1][1] - last[1]);
-        const seg = dDir <= dInv ? eCoords : [...eCoords].reverse();
-        for (let j = 1; j < seg.length; j++) coords.push(seg[j]);
-      }
-    }
-
-    const latlngs = coords.map(c => [c[1], c[0]]);
-    distKmNum = totalLongitudM / 1000;
-    cantSaltos = camino.aristas.length;
-    tiempoMinNum = totalLongitudM / (VELOCIDAD_CRUCERO_KMH * 1000 / 3600) / 60;
-    esBVLOS = totalLongitudM > 500;
-
-    const rutaColor = tipoAlg === 'resiliente' ? '#059669' : '#1d4ed8';
-    const poly = L.polyline(latlngs, {
-      color: rutaColor,
-      weight: 4.0,
-      opacity: 0.95
-    }).bindPopup(`<b>Ruta Calculada (${tipoAlg})</b><br>Distancia: ${distKmNum.toFixed(2)} km<br>Saltos: ${cantSaltos}`)
-      .addTo(tipoAlg === 'resiliente' ? layerRutasResiliente : layerRutasDijkstra);
-
-    mapa.fitBounds(poly.getBounds(), { padding: [50, 50] });
-
-    actualizarVisualizacionNodos(camino.nodos);
-
-    // Ocultar bloque comparativo en ejecuciones mono-algoritmo
-    const bloqueComp = document.getElementById('bloque-resiliencia-comparativa');
-    if (bloqueComp) bloqueComp.style.display = 'none';
-
-    // Generar saltos para exportar
-    let acum = 0;
-    saltosParaExportar = camino.nodos.map((nid, idx) => {
-      const n = grafoNodos[nid];
-      const segDist = idx === 0 ? 0 : 200;
-      acum += segDist;
-      return {
-        salto: idx + 1,
-        ruta: `Ruta ${tipoAlg}`,
-        origenId: idx === 0 ? origenCode : `nodo_${nid}`,
-        destinoId: idx === camino.nodos.length - 1 ? destinoCode : `nodo_${camino.nodos[idx+1]}`,
-        nombre: n ? n.name : `Nodo #${nid}`,
-        categoria: n ? n.category : 'waypoint',
-        lat: n ? n.coord[1] : 0,
-        lon: n ? n.coord[0] : 0,
-        altitud_agl: 100,
-        longitud_tramo_m: segDist,
-        distancia_acum_km: acum / 1000,
-        tiempo_acum_min: (acum / 1000) / (VELOCIDAD_CRUCERO_KMH / 60),
-        velocidad_ms: 15.0,
-        modo: 'Crucero',
-        riesgo: 'Nominal'
-      };
-    });
-  }
-
-  // Guardar última misión para el descargador Excel/CSV
-  ultimaMisionEjecutada = {
-    origenNombre: nodoOrig.name,
-    destinoNombre: nodoDest.name,
-    destinoCode: destinoCode,
-    distanciaKm: distKmNum,
-    saltos: saltosParaExportar
-  };
-
-  // Marcadores de origen y destino sobrios y nítidos
-  L.circleMarker([nodoOrig.coord[1], nodoOrig.coord[0]], {
-    radius: 8, color: '#ffffff', weight: 2, fillColor: '#15803d', fillOpacity: 1
-  }).bindTooltip(`Origen: ${nodoOrig.name}`).addTo(layerMarcadoresExtremos);
-
-  L.circleMarker([nodoDest.coord[1], nodoDest.coord[0]], {
-    radius: 8, color: '#ffffff', weight: 2, fillColor: '#b91c1c', fillOpacity: 1
-  }).bindTooltip(`Destino: ${nodoDest.name}`).addTo(layerMarcadoresExtremos);
-
-  // Formato métricas
-  const kmTotales = distKmNum.toFixed(2).replace('.', ',') + ' km';
-  const cantSaltosTxt = `${cantSaltos} saltos`;
-  const tiempoSeg = Math.round(tiempoMinNum * 60);
-  const min = Math.floor(tiempoSeg / 60);
-  const seg = tiempoSeg % 60;
-  const tiempoVueloTxt = `${min} min ${String(seg).padStart(2, '0')} s`;
-
-  const setTxt = (id, txt) => {
-    const el = document.getElementById(id);
-    if (el) el.textContent = txt;
-  };
-
-  setTxt('res-km', kmTotales);
-  setTxt('res-tiempo', tiempoVueloTxt);
-  setTxt('res-saltos', cantSaltosTxt);
-
-  const origenTxt = nodoOrig.name;
-  const destinoTxt = nodoDest.name;
-  setTxt('ventana-origen-lbl', origenTxt);
-  setTxt('ventana-destino-lbl', destinoTxt);
-
-  setTxt('mapa-footer-km', kmTotales);
-  setTxt('mapa-footer-saltos', cantSaltosTxt);
-  setTxt('mapa-footer-tiempo', tiempoVueloTxt);
-
-  actualizarEvaluacionDronFooter(distKmNum, tiempoMinNum);
-
-  // 4. ACTUALIZAR HUD TÁCTICO DE CABINA UAV
-  const elHudCoords = document.getElementById('hud-coords');
-  if (elHudCoords) {
-    elHudCoords.textContent = `${nodoDest.coord[1].toFixed(5)}° S, ${nodoDest.coord[0].toFixed(5)}° W`;
-  }
-
-  // Presupuesto traslado útil: 24 min a 15 m/s = 21.6 km ida y vuelta
-  const distIdaVueltaKm = distKmNum * 2;
-  const pctConsumo = Math.min(100, (distIdaVueltaKm / 21.6) * 100);
-  const pctRestante = Math.max(0, Math.round(100 - pctConsumo));
-  const minRestantes = Math.max(0, Math.round(44 - (distIdaVueltaKm / 0.9)));
-
-  const elBatFill = document.getElementById('hud-battery-fill');
-  const elBatPct = document.getElementById('hud-battery-pct');
-  const elBatTime = document.getElementById('hud-battery-time');
-  if (elBatFill) {
-    elBatFill.style.width = `${pctRestante}%`;
-    if (pctRestante < 25) elBatFill.className = 'hud-battery-bar danger';
-    else if (pctRestante < 45) elBatFill.className = 'hud-battery-bar warn';
-    else elBatFill.className = 'hud-battery-bar';
-  }
-  if (elBatPct) elBatPct.textContent = `${pctRestante}%`;
-  if (elBatTime) elBatTime.textContent = `(${minRestantes} min útiles)`;
-
-  const elRegBadge = document.getElementById('hud-regimen-badge');
-  if (elRegBadge) {
-    if (esBVLOS) {
-      elRegBadge.textContent = 'BVLOS (> 500m) · DGAC';
-      elRegBadge.className = 'hud-badge badge-bvlos';
-    } else {
-      elRegBadge.textContent = 'VLOS (≤ 500m)';
-      elRegBadge.className = 'hud-badge badge-vlos';
-    }
-  }
-
-  // Mostrar ventana flotante de resultados estilo MATLAB
-  const ventana = document.getElementById('ventana-resultados-uav');
-  if (ventana) {
-    ventana.style.display = 'block';
-    ventana.classList.remove('minimizada');
-  }
-  const btnAbrirVentana = document.getElementById('btn-abrir-ventana-resultados');
-  if (btnAbrirVentana) {
-    btnAbrirVentana.style.display = 'flex';
-  }
-
-  btnEjecutar.disabled = false;
-  btnEjecutar.innerHTML = `<svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg><span>Ejecutar Misión</span>`;
+  Mision.ejecutar();
 }
 
-// Perfil operativo único para la misión de muestreo con DJI Matrice 350 RTK.
-// La autonomía útil ya descuenta carga útil y reserva: 55 min × 0,8 × 0,8 ≈ 35 min.
-// Por ello, no se debe interpretarla como la autonomía nominal de la ficha técnica.
-const MODELOS_DRON = {
-  m350: {
-    nombre: 'DJI Matrice 350 RTK',
-    tipo: 'Multirotor Industrial (Única Plataforma Operacional)',
-    velocidadCruceroMs: VELOCIDAD_CRUCERO_MS,
-    velocidadCruceroKmh: VELOCIDAD_CRUCERO_KMH,
-    tiempoNominalMin: 55,
-    factorCargaUtil: 0.8,
-    factorReserva: 0.8,
-    tiempoUtilMin: 35,
-    distanciaMaxKm: 21,
-    altitudFijaM: 100,
-    altitudMaxLegalM: 120,
-  },
-};
-
-let ultimaDistanciaKmRuta = null;
-let ultimoTiempoMinutosRuta = null;
-
-function actualizarEvaluacionDronFooter(distKm = ultimaDistanciaKmRuta, tiempoMin = ultimoTiempoMinutosRuta) {
-  if (distKm != null) ultimaDistanciaKmRuta = distKm;
-  if (tiempoMin != null) ultimoTiempoMinutosRuta = tiempoMin;
-
-  const selDron = document.getElementById('select-drone-model');
-  const elAlcance = document.getElementById('mapa-footer-alcance');
-  const elBateria = document.getElementById('mapa-footer-bateria');
-  const resBateria = document.getElementById('res-bateria');
-  const resAlcance = document.getElementById('res-alcance');
-  const elDronModelo = document.getElementById('ventana-dron-modelo');
-  const elDronAltitud = document.getElementById('ventana-dron-altitud');
-  const elFooterAltitud = document.getElementById('mapa-footer-altitud');
-
-  const elLegal = document.getElementById('mapa-footer-legal');
-  const resLegal = document.getElementById('res-regimen-legal');
-  const bannerBvlos = document.getElementById('alerta-bvlos-banner');
-  const descBvlos = document.getElementById('alerta-bvlos-desc');
-
-  if (elDronAltitud) elDronAltitud.textContent = '100 m AGL (objetivo)';
-  if (elFooterAltitud) elFooterAltitud.textContent = '100 m AGL';
-
-  if (ultimaDistanciaKmRuta == null) {
-    if (elAlcance) elAlcance.textContent = '—';
-    if (elBateria) elBateria.textContent = '—';
-    if (elLegal) elLegal.textContent = '—';
-    if (resBateria) resBateria.textContent = '—';
-    if (resAlcance) resAlcance.textContent = '—';
-    if (resLegal) resLegal.textContent = '—';
-    if (bannerBvlos) bannerBvlos.style.display = 'none';
-    if (elDronModelo) elDronModelo.textContent = 'DJI Matrice 350 RTK';
-    return;
-  }
-
-  const dron = MODELOS_DRON.m350;
-  if (elDronModelo) elDronModelo.textContent = dron.nombre;
-
-  // 1. Evaluación de Alcance / Distancia
-  const distRuta = ultimaDistanciaKmRuta;
-  const distMax = dron.distanciaMaxKm;
-  const excedeDistancia = distRuta > distMax;
-
-  let badgeAlcanceHtml = '';
-  let txtResAlcance = '';
-  if (excedeDistancia) {
-    const excesoKm = (distRuta - distMax).toFixed(1).replace('.', ',');
-    badgeAlcanceHtml = `<span class="badge-status-danger" title="La ruta (${distRuta.toFixed(1)} km) supera el alcance máximo recomendado de ${distMax} km para ${dron.nombre}. Exceso: +${excesoKm} km">Excede (+${excesoKm} km)</span>`;
-    txtResAlcance = `<span class="text-bad">Excede recomendación (+${excesoKm} km)</span>`;
-  } else {
-    badgeAlcanceHtml = `<span class="badge-status-ok" title="Ruta dentro del rango seguro (${distRuta.toFixed(1)} km de ${distMax} km máx).">Operacional (${distRuta.toFixed(1)} / ${distMax} km)</span>`;
-    txtResAlcance = `<span class="text-good">Dentro de rango (${distRuta.toFixed(1)} / ${distMax} km)</span>`;
-  }
-
-  // 2. Evaluación contra la envolvente útil, ya ajustada por carga y reserva.
-  const tVueloMin = ultimoTiempoMinutosRuta || 0;
-  const tMaxMin = dron.tiempoUtilMin;
-  const pctConsumo = (tVueloMin / tMaxMin) * 100;
-  const pctRestante = Math.max(0, 100 - pctConsumo);
-
-  let badgeBateriaHtml = '';
-  let txtResBateria = '';
-  if (tVueloMin > tMaxMin) {
-    badgeBateriaHtml = `<span class="badge-status-danger" title="El tiempo estimado (${tVueloMin.toFixed(1)} min) supera la autonomía útil de ${tMaxMin} min, calculada con carga y reserva.">Insuficiente</span>`;
-    txtResBateria = `<span class="text-bad">Excede autonomía útil (${tVueloMin.toFixed(1)} / ${tMaxMin} min)</span>`;
-  } else if (pctRestante < 20) {
-    badgeBateriaHtml = `<span class="badge-status-warning" title="Queda sólo ${pctRestante.toFixed(0)}% de la envolvente útil de ${tMaxMin} min. El viento puede eliminar este margen.">Ajustada (${pctRestante.toFixed(0)}%)</span>`;
-    txtResBateria = `<span class="text-warning">Margen útil ajustado (${pctRestante.toFixed(0)}%)</span>`;
-  } else {
-    badgeBateriaHtml = `<span class="badge-status-ok" title="Tiempo estimado: ${tVueloMin.toFixed(1)} de ${tMaxMin} min útiles. La envolvente útil incorpora carga y reserva.">Alcanza (${pctRestante.toFixed(0)}%)</span>`;
-    txtResBateria = `<span class="text-good">Dentro de autonomía útil (${pctRestante.toFixed(0)}%)</span>`;
-  }
-
-  // 3. Evaluación de Legalidad Aeronáutica (DAN 151 DGAC Chile: Límite VLOS 500 m)
-  const LIMITE_VLOS_KM = 0.5; // 500 metros límite visual estándar en Chile
-  const esBVLOS = distRuta > LIMITE_VLOS_KM;
-
-  if (esBVLOS) {
-    if (resLegal) {
-      resLegal.innerHTML = `<span class="badge-status-danger" style="background:#fee2e2; color:#b91c1c; border-color:#fca5a5; font-weight:700;" title="La distancia (${distRuta.toFixed(1)} km) sobrepasa la línea de vista del piloto (máx. 500 m). Requiere Autorización Especial DGAC según DAN 151.">BVLOS: Requiere Autorización Especial DGAC (&gt; 500 m)</span>`;
-    }
-    if (elLegal) {
-      elLegal.innerHTML = `<span class="badge-status-danger" title="Ruta BVLOS (${distRuta.toFixed(1)} km &gt; 500 m): Exige autorización especial emitida por la DGAC bajo la norma DAN 151.">BVLOS (Requiere Autorización DGAC)</span>`;
-    }
-    if (bannerBvlos) {
-      bannerBvlos.style.display = 'flex';
-      if (descBvlos) {
-        descBvlos.innerHTML = `Esta ruta (<strong>${distRuta.toFixed(1)} km</strong>) sobrepasa el límite legal de línea de vista del piloto (máx. 500 m según DAN 151). Conforme a la legislación aeronáutica de Chile, <strong>requiere Autorización Especial de la DGAC</strong> con análisis de riesgo operacional SORA aprobado y enlace C2 redundante.`;
-      }
-    }
-  } else {
-    if (resLegal) {
-      resLegal.innerHTML = `<span class="badge-status-ok" style="background:#dcfce7; color:#15803d; border-color:#86efac; font-weight:700;" title="Operación estándar a la vista del operador (&le; 500 m). Cumple norma DAN 151.">VLOS: Operación Estándar a la Vista (&le; 500 m)</span>`;
-    }
-    if (elLegal) {
-      elLegal.innerHTML = `<span class="badge-status-ok" title="Vuelo dentro del alcance visual directo del operador (&le; 500 m). Cumple norma DAN 151.">VLOS (Línea de Vista)</span>`;
-    }
-    if (bannerBvlos) {
-      bannerBvlos.style.display = 'none';
-    }
-  }
-
-  if (elAlcance) elAlcance.innerHTML = badgeAlcanceHtml;
-  if (elBateria) elBateria.innerHTML = badgeBateriaHtml;
-  if (resBateria) resBateria.innerHTML = txtResBateria;
-  if (resAlcance) resAlcance.innerHTML = txtResAlcance;
+function actualizarEvaluacionDronFooter() {
+  Mision.actualizarPie();
 }
 
 const actualizarRutasEnVivo = ejecutarMision;
@@ -1669,6 +908,23 @@ function inicializarCapasCartograficas(d) {
     });
   }
 
+  // 10b. Precipitación (MET Norway): celdas 4×4 coloreadas por intensidad (mm/h)
+  const capaPrecipitacion = L.featureGroup();
+  (d.lluvia_metno?.features || []).forEach((f) => {
+    const p = f.properties;
+    const mm = Number(p.value) || 0;
+    const umbralNoGo = Mision.cfg ? Mision.cfg.umbrales.lluvia_nogo_mm_h : 0.1;
+    const color = mm > umbralNoGo ? '#1d4ed8' : mm > 0 ? '#60a5fa' : '#cbd5e1';
+    L.geoJSON(f, { style: { color, weight: 1, fillColor: color, fillOpacity: mm > 0 ? 0.35 : 0.08 } })
+      .bindPopup(tabla([
+        ['Fuente', 'MET Norway (Locationforecast)'],
+        ['Precipitación', `${mm} mm/h`],
+        ['Válido', `${p.observed_at || '—'} → ${p.valid_until || '—'}`],
+        ['Efecto en el ruteo', mm > umbralNoGo ? `NO-GO (> ${umbralNoGo} mm/h, lavado húmedo)` : mm > 0 ? 'Penalización λ_lluvia' : 'Sin efecto'],
+      ]))
+      .addTo(capaPrecipitacion);
+  });
+
   // 11. Niebla Costera y Visibilidad (Open-Meteo) con grilla 4x4 y badge de visibilidad / humedad
   const capaLluvia = L.featureGroup();
   const coleccionNiebla = d.niebla || d.lluvia;
@@ -1785,9 +1041,10 @@ function inicializarCapasCartograficas(d) {
 
   const overlays = {
     'Ruta de referencia — pgr_dijkstra (costo = longitud)': layerRutaPgrouting,
-    'Ruta Dijkstra (Peor caso: distancia pura en km)': layerRutasDijkstra,
-    'Rutas Resilientes (Akgün et al. 2000: penalización iterativa)': layerRutasResiliente,
-    'Escenario de Contingencia (Planta Asfaltos)': layerEscenarioSimulado,
+    'Rutas calculadas (técnicas de ruteo)': layerRutasDijkstra,
+    'Rutas alternativas (k = 2)': layerRutasResiliente,
+    'Corredores de T4 (buffer de 200 m)': layerBuffersAkgun,
+    'Escenario de amenazas (zonas y aristas bloqueadas)': layerEscenarioSimulado,
     'Infraestructura · Nodos': capaNodos,
     'Infraestructura · Aristas': capaAristas,
     'Infraestructura · Zonas urbanas': capaZonas,
@@ -1797,10 +1054,11 @@ function inicializarCapasCartograficas(d) {
     'Metadata · Cobertura antenas (OSM)': capaAntenas,
     'Metadata · Obstáculos físicos y alta tensión (OSM)': capaObstaculos,
     'Metadata · Quebradas (Traza Urbana)': capaTrazaUrbana,
-    'Condición visual · Incendios (NASA FIRMS)': capaIncendios,
-    'Condición visual · Restricciones NOTAM (DGAC/AIS)': capaSismos,
-    'Condición visual · Viento (Open-Meteo)': capaViento,
-    'Condición visual · Niebla Costera (Open-Meteo)': capaLluvia,
+    'Amenaza · Incendios (NASA FIRMS)': capaIncendios,
+    'Amenaza · Viento (Open-Meteo)': capaViento,
+    'Amenaza · Niebla y humedad (Open-Meteo)': capaLluvia,
+    'Amenaza · Lluvia (MET Norway)': capaPrecipitacion,
+    'Referencia visual · NOTAM (DGAC/AIS)': capaSismos,
   };
 
   // Asignar referencias globales de las capas para los checkboxes del panel lateral
@@ -1814,8 +1072,9 @@ function inicializarCapasCartograficas(d) {
   capaNotamGlobal = capaSismos;
   capaVientoGlobal = capaViento;
   capaLluviaGlobal = capaLluvia;
+  capaPrecipitacionGlobal = capaPrecipitacion;
 
-  // Conectar checkboxes del panel lateral (Solo visualización, no afectan algoritmo ni costo)
+  // Checkboxes de visualización de capas. El efecto en el costo se controla en "Escenario de Amenazas" (mision.js).
   function enlazarCapaVisual(checkId, capa) {
     const chk = document.getElementById(checkId);
     if (!chk) return;
@@ -1841,6 +1100,7 @@ function inicializarCapasCartograficas(d) {
   enlazarCapaVisual('check-layer-notam', capaNotamGlobal);
   enlazarCapaVisual('check-layer-viento', capaVientoGlobal);
   enlazarCapaVisual('check-layer-lluvia', capaLluviaGlobal);
+  enlazarCapaVisual('check-layer-precipitacion', capaPrecipitacionGlobal);
 
   // Conectar controles de la leyenda rápida del mapa (abajo a la derecha)
   const checkSoloElegidos = document.getElementById('check-solo-nodos-elegidos');
@@ -2115,19 +1375,10 @@ async function iniciar() {
   });
   datosCargados = d;
 
-  if (d.parametros) {
-    if (d.parametros.lambdas) LAMBDAS = { ...LAMBDAS, ...d.parametros.lambdas };
-    if (d.parametros.algoritmo) {
-      if (d.parametros.algoritmo.beta != null) BETA = Number(d.parametros.algoritmo.beta);
-      if (d.parametros.algoritmo.factor_penalizacion_p != null) FACTOR_PENALIZACION_P = Number(d.parametros.algoritmo.factor_penalizacion_p);
-      if (d.parametros.algoritmo.origen_default) ORIGEN_PREDETERMINADO = d.parametros.algoritmo.origen_default;
-    }
-    if (d.parametros.contingencia) {
-      FOCO_SIMULADO = { ...FOCO_SIMULADO, ...d.parametros.contingencia };
-    }
-  }
+  Mision.configurar(d.parametros);
+  Mision.cargarSolver(); // HiGHS (WebAssembly) se carga en paralelo
 
-  // Inicializar estructuras de grafo en memoria
+  // Construir el grafo con amenazas (motor.js)
   inicializarGrafo(d);
 
   // Poblar selectores de Origen y Destino con todos los nodos de la red, agrupados por categoría
@@ -2143,20 +1394,10 @@ async function iniciar() {
 
   // Opciones completas para Destino (Monitoreo e Inspección)
   let htmlOptionsDestino = '';
-  // Grupo 0: 8 Destinos Oficiales de Evaluación (Roadmap Fase 3 y Paper §6)
-  const destinosOficialesRoadmap = [
-    { code: 'sinca_centro_quintero', label: '1. Centro Quintero (1,69 km) — Urbano corto' },
-    { code: 'sinca_loncura', label: '2. Loncura (2,35 km) — Residencial corto' },
-    { code: 'sinca_quintero', label: '3. Quintero Super-Sitio (2,35 km) — Receptor Crítico SINCA' },
-    { code: 'sinca_sur', label: '4. Sur Quintero (3,74 km) — Borde costero' },
-    { code: 'sinca_la_greda', label: '5. La Greda (6,71 km) — Rural / Fumigación' },
-    { code: 'sinca_ventanas', label: '6. Ventanas Super-Sitio (7,80 km) — Polo Industrial' },
-    { code: 'sinca_campiche', label: '7. Campiche (9,53 km) — Industrial extendido' },
-    { code: 'sinca_puchuncavi', label: '8. Puchuncaví Centro (14,41 km) — Control Negativo [INFACTIBLE]' }
-  ];
-  htmlOptionsDestino += `<optgroup label="⭐ 8 DESTINOS OFICIALES (EVALUACIÓN PAPER FASE 3)">`;
-  destinosOficialesRoadmap.forEach(dOf => {
-    htmlOptionsDestino += `<option value="${dOf.code}">${dOf.label}</option>`;
+  // Grupo 0: las 8 estaciones SINCA, ordenadas por la distancia más corta desde la base.
+  htmlOptionsDestino += `<optgroup label="Estaciones SINCA (destinos de evaluación)">`;
+  Mision.destinosEvaluacion().forEach((dOf, i) => {
+    htmlOptionsDestino += `<option value="${dOf.code}">${i + 1}. ${esc(dOf.name)} (${km(dOf.L)})${dOf.factible ? '' : ' · fuera de alcance'}</option>`;
   });
   htmlOptionsDestino += `</optgroup>`;
   const ordenCategorias = [...new Set([...Object.keys(NOMBRE_CATEGORIA), ...Object.keys(categorias)])];
@@ -2189,8 +1430,8 @@ async function iniciar() {
   selOrigen.innerHTML = htmlOptionsOrigen;
   selDestino.innerHTML = htmlOptionsDestino;
 
-  selOrigen.value = 'base_scer';
-  selDestino.value = 'sinca_puchuncavi';
+  selOrigen.value = Mision.cfg.algoritmo.origen_default;
+  selDestino.value = Mision.cfg.algoritmo.destino_default;
 
   // Inicializar capas cartográficas
   inicializarCapasCartograficas(d);
@@ -2220,7 +1461,7 @@ async function iniciar() {
   // Inicializar componentes Fase 3
   inicializarClimaVivo();
   inicializarHudTactico();
-  inicializarRestriccionesBlandas();
+  Mision.inicializarControles();
   inicializarExportadorCaminos();
   inicializarModalInadmisible();
 
@@ -2242,6 +1483,58 @@ async function iniciar() {
   inicializarModuloAmenazas(d);
   inicializarModuloDocumentacion(d);
   inicializarAuditoriaDijkstra(d);
+
+  // Caso de demostración precargado (config: origen_default → destino_default, escenario de contingencia).
+  // Con ?demo=montecarlo en la URL se corre además la simulación de fallas al cargar (útil para el video).
+  // Parámetros de URL para reproducir figuras y demos sin interacción:
+  //   ?destino=<code>  ?escenario=nominal|observado|contingencia
+  //   ?demo=montecarlo|fallas   ?capas=pluma,pfalla   ?ventana=cerrada   ?figura=1   ?rutas=0
+  const qs = new URLSearchParams(location.search);
+  if (qs.get('destino') && grafoNodosPorCode[qs.get('destino')]) selDestino.value = qs.get('destino');
+  if (qs.get('escenario')) {
+    const selEsc = document.getElementById('select-escenario');
+    if (selEsc) { selEsc.value = qs.get('escenario'); selEsc.dispatchEvent(new Event('change')); }
+  }
+  (qs.get('capas') || '').split(',').filter(Boolean).forEach((c) => {
+    const chk = document.getElementById(`check-ver-${c}`);
+    if (chk) { chk.checked = true; chk.dispatchEvent(new Event('change')); }
+  });
+  await Mision.ejecutar();
+  if (qs.get('demo') === 'montecarlo') Mision.correrMonteCarlo();
+  if (qs.get('demo') === 'fallas') Mision.sortearUnEscenario();
+  if (qs.get('figura') === '1') {
+    document.body.classList.add('modo-figura');
+    const ley = document.createElement('div');
+    ley.className = 'leyenda-figura';
+    const capasFig = (qs.get('capas') || '').split(',');
+    if (qs.get('rutas') === '0' && capasFig.includes('pfalla')) {
+      ley.innerHTML = '<div><strong>P<sub>falla</sub>(e)</strong></div>' +
+        [['#22c55e', '< 0,1 %'], ['#eab308', '0,1 – 1 %'], ['#f97316', '1 – 5 %'], ['#dc2626', '5 – 20 %'], ['#7f1d1d', '≥ 20 %'], ['#111827', 'Bloqueada (restricción dura)']]
+          .map(([c, t]) => `<div><span class="l" style="border-top-style:solid;border-top-color:${c}"></span>${t}</div>`).join('');
+    } else if (qs.get('rutas') === '0' && capasFig.includes('pluma')) {
+      ley.innerHTML = '<div><strong>Concentración modelada a la cota de vuelo</strong></div>' +
+        [['#7f1d1d', '> 18 % del máximo'], ['#dc2626', '10 – 18 %'], ['#f97316', '3 – 10 %'], ['#facc15', '1 – 3 %']]
+          .map(([c, t]) => `<div><span class="l" style="border-top-style:solid;border-top-color:${c}"></span>${t}</div>`).join('');
+    } else {
+      ley.innerHTML = Mision.TECNICAS.map((t) => `<div><span class="l" style="border-top-style:${t.dash ? 'dashed' : 'solid'};border-top-color:${t.color}"></span>${t.corto} ${t.nombre}</div>`).join('') +
+        '<div><span class="l" style="border-top-style:dashed;border-top-color:#a855f7"></span>T4 alternativa P₂</div>' +
+        (qs.get('demo') === 'fallas' ? '<div><span class="l" style="border-top-style:solid;border-top-width:7px;border-top-color:#ef4444"></span>Arista caída en el escenario sorteado</div>' : '') +
+        '<div><span class="l" style="border-top-style:solid;border-top-color:#b91c1c"></span>Incendio (exclusión 180 m, humo 300 m)</div>';
+    }
+    document.querySelector('.mapa-viewport').appendChild(ley);
+    mapa.invalidateSize();
+  }
+  if (qs.get('ventana') === 'cerrada' || qs.get('figura') === '1') {
+    const v = document.getElementById('ventana-resultados-uav');
+    if (v) v.style.display = 'none';
+    if (qs.get('rutas') === '0') {
+      [layerRutasDijkstra, layerRutasResiliente, layerBuffersAkgun, layerMarcadoresExtremos].forEach((c) => mapa.removeLayer(c));
+      mapa.fitBounds(BOUNDS_QUINTERO, { padding: [10, 10] });
+    } else {
+      const rutas = L.featureGroup([...layerRutasDijkstra.getLayers(), ...layerRutasResiliente.getLayers()]);
+      if (rutas.getLayers().length) mapa.fitBounds(rutas.getBounds(), { padding: [40, 40] });
+    }
+  }
 }
 
 // -----------------------------------------------------------------------------
@@ -3533,7 +2826,7 @@ function inicializarModuloAmenazas(d) {
     btnDl.addEventListener('click', () => {
       const paqueteAmenazas = {
         descripcion: "Amenazas Dinámicas y Eventos de Falla · Bahía de Quintero",
-        marco_metodologico: "NASA FIRMS (incendios) + DGAC/AIS (NOTAM) + Open-Meteo (viento y niebla costera). Capas sólo visuales.",
+        marco_metodologico: "NASA FIRMS (incendios) + Open-Meteo (viento, niebla, humedad) + MET Norway (lluvia): entran en λ(e) y en las restricciones duras. NOTAM DGAC: sólo visual.",
         modulo: "Amenazas y Restricciones Dinámicas",
         modelo_bd: "PostgreSQL 16 + PostGIS 3.4 (tabla threat_event)",
         fecha_exportacion: new Date().toISOString(),
@@ -4180,18 +3473,18 @@ function inicializarModuloDocumentacion(d) {
       datosRef: d.niebla || d.lluvia,
     },
     metno_lluvia: {
-      id: 'openmeteo_niebla',
+      id: 'metno_lluvia',
       dominio: 'Amenazas',
-      archivoDatos: '../amenazas/openmeteo_niebla.geojson',
-      nombreDatos: 'openmeteo_niebla.geojson',
-      archivoDoc: '../amenazas/openmeteo_niebla.md',
-      nombreDoc: 'openmeteo_niebla.md',
-      scriptGenerador: 'amenazas/openmeteo_niebla.py',
-      tablaBD: 'threat_event (niebla)',
+      archivoDatos: '../amenazas/metno_lluvia.geojson',
+      nombreDatos: 'metno_lluvia.geojson',
+      archivoDoc: '../amenazas/metno_lluvia.md',
+      nombreDoc: 'metno_lluvia.md',
+      scriptGenerador: 'amenazas/metno_lluvia.py',
+      tablaBD: 'threat_event (lluvia)',
       tipoGeom: 'Polygon (grilla 4×4)',
-      entidades: `${(d.niebla || d.lluvia)?.features?.length || 16} celdas`,
-      resumen: '16 celdas con visibilidad horizontal en superficie (m), humedad y nubosidad baja (umbral VMC 1000m DAN 151).',
-      datosRef: d.niebla || d.lluvia,
+      entidades: `${d.lluvia_metno?.features?.length || 16} celdas`,
+      resumen: '16 celdas con precipitación pronosticada (mm/h) por MET Norway. Sobre 0,1 mm/h: NO-GO por lavado húmedo; bajo ese umbral: λ_lluvia.',
+      datosRef: d.lluvia_metno,
     },
     ruta_dijkstra: {
       id: 'ruta_dijkstra',
@@ -4207,33 +3500,19 @@ function inicializarModuloDocumentacion(d) {
       resumen: 'Rutas de peor caso calculadas en PostgreSQL/pgRouting con costo = longitud física.',
       datosRef: d.rutas_pgrouting,
     },
-    rutas_comparativas: {
-      id: 'rutas_comparativas',
+    probabilidad_fallas: {
+      id: 'probabilidad_fallas',
       dominio: 'Ruteo y Simulación',
-      archivoDatos: 'data/rutas_comparativas.geojson',
-      nombreDatos: 'rutas_comparativas.geojson',
-      archivoDoc: 'data/rutas_comparativas.md',
-      nombreDoc: 'rutas_comparativas.md',
-      scriptGenerador: 'ruteo/ruteo_resiliente.py',
-      tablaBD: 'K-caminos disimilares',
-      tipoGeom: 'LineString',
-      entidades: '32 trayectorias (k=1 y k=2)',
-      resumen: '32 trayectorias comparativas para Dijkstra vs Ruteo Resiliente adaptativo.',
-      datosRef: d.rutas_comparativas,
-    },
-    resumen_resiliencia: {
-      id: 'resumen_resiliencia',
-      dominio: 'Ruteo y Simulación',
-      archivoDatos: 'data/resumen_resiliencia.json',
-      nombreDatos: 'resumen_resiliencia.json',
-      archivoDoc: 'data/resumen_resiliencia.md',
-      nombreDoc: 'resumen_resiliencia.md',
-      scriptGenerador: 'ruteo/ruteo_resiliente.py',
-      tablaBD: 'Métricas de resiliencia',
-      tipoGeom: 'JSON (Métricas Cuantitativas)',
-      entidades: '8 destinos SINCA evaluados',
-      resumen: 'Evaluación cuantitativa comparativa de resiliencia estocástica exacta y diversidad.',
-      datosRef: d.resumen_resiliencia,
+      archivoDatos: 'data/probabilidad_fallas.json',
+      nombreDatos: 'probabilidad_fallas.json',
+      archivoDoc: 'data/probabilidad_fallas.md',
+      nombreDoc: 'probabilidad_fallas.md',
+      scriptGenerador: 'experimentos/experimentos.cjs',
+      tablaBD: 'P_falla por arista y nodo',
+      tipoGeom: 'JSON (por escenario)',
+      entidades: `${Object.keys(d.probabilidad_fallas?.escenarios || {}).length} escenarios × ${d.aristas?.features?.length || 0} aristas`,
+      resumen: 'Probabilidad de falla P_falla(e) = 1 − exp(−λ(e)·L_km(e)) de cada arista y nodo, para cada escenario de amenazas.',
+      datosRef: d.probabilidad_fallas,
     },
   };
 
@@ -4366,14 +3645,17 @@ function inicializarModuloDocumentacion(d) {
           };
           codeEl.textContent = JSON.stringify(sample, null, 2);
         } else {
-          // JSON de métricas (ej. resumen_resiliencia)
+          // JSON por escenario (probabilidad_fallas.json)
+          const esc = data.escenarios || {};
           const sample = {
             generado: data.generado,
-            paper: data.paper,
-            algoritmo: data.algoritmo,
-            metrica: data.metrica,
-            total_destinos: Object.keys(data.destinos || {}).length,
-            muestra_primer_destino: Object.entries(data.destinos || {})[0] || null,
+            formula: data.formula,
+            escenarios: Object.fromEntries(Object.entries(esc).map(([k, v]) => [k, {
+              nombre: v.nombre,
+              z_mision_m: v.z_mision_m,
+              total_aristas: (v.aristas || []).length,
+              muestra_aristas: (v.aristas || []).slice(0, 2),
+            }])),
           };
           codeEl.textContent = JSON.stringify(sample, null, 2);
         }
@@ -4481,7 +3763,6 @@ function inicializarAuditoriaDijkstra(d) {
         if (selOrigen && selDestino) {
           selOrigen.value = props.origen || 'base_scer';
           selDestino.value = props.destino;
-          detenerSimulacionVuelo();
           actualizarRutasEnVivo();
         }
       });
@@ -4490,374 +3771,6 @@ function inicializarAuditoriaDijkstra(d) {
     });
   }
 }
-
-function actualizarAuditoriaDijkstraUI(dijK1, nodoOrig, nodoDest, metDijkstra, aristasMap) {
-  rutaDijkstraActiva = { dijK1, nodoOrig, nodoDest, metDijkstra, aristasMap };
-
-  const hud = document.getElementById('hud-dijkstra-costos');
-  if (!hud || !dijK1 || !dijK1.aristas || !dijK1.aristas.length) return;
-
-  const titleEl = document.getElementById('hud-dijkstra-title');
-  const totalDistEl = document.getElementById('hud-total-distancia');
-  const totalTramosEl = document.getElementById('hud-total-tramos');
-  const veredictoEl = document.getElementById('hud-veredicto-riesgo');
-  const motivoEl = document.getElementById('hud-veredicto-motivo');
-  const stepperList = document.getElementById('hud-stepper-list');
-  const trackDist = document.querySelector('.meter-distance');
-  const trackDang = document.querySelector('.meter-danger');
-  const meterCaption = document.getElementById('hud-meter-caption');
-
-  if (titleEl) {
-    titleEl.innerHTML = `Ruta Dijkstra (Peor Caso) &bull; <span style="color:#f87171;">${esc(nodoOrig.name)}</span> &rarr; <span style="color:#fb923c;">${esc(nodoDest.name)}</span>`;
-  }
-
-  // Desglose de cada tramo
-  let totalM = 0;
-  let tramosConFuego = 0;
-  let tramosConPoblacion = 0;
-  let tramosSinTelecom = 0;
-  let tramosConSismo = 0;
-  const tramosCalculados = [];
-
-  for (let i = 0; i < dijK1.aristas.length; i++) {
-    const eid = dijK1.aristas[i];
-    const edge = aristasMap[eid];
-    const uId = dijK1.nodos[i];
-    const vId = dijK1.nodos[i + 1];
-    const uNode = grafoNodos[uId];
-    const vNode = grafoNodos[vId];
-
-    const cTramo = edge ? edge.length_m : 0;
-    totalM += cTramo;
-
-    const hayFuego = edge ? (edge.hayIncendio || (document.getElementById('check-escenario-estres').checked && edge.hayEstres)) : false;
-    const hayPoblacion = edge ? edge.hayPoblacion : false;
-    const sinTelecom = edge ? !edge.hayTelecom : false;
-    const haySismo = edge ? edge.haySismo : false;
-
-    if (hayFuego) tramosConFuego++;
-    if (hayPoblacion) tramosConPoblacion++;
-    if (sinTelecom) tramosSinTelecom++;
-    if (haySismo) tramosConSismo++;
-
-    tramosCalculados.push({
-      index: i,
-      eid,
-      edge,
-      uNode,
-      vNode,
-      costoTramo: cTramo,
-      acumuladoM: totalM,
-      hayFuego,
-      hayPoblacion,
-      sinTelecom,
-      haySismo,
-    });
-  }
-
-  rutaDijkstraActiva.tramosCalculados = tramosCalculados;
-  rutaDijkstraActiva.totalM = totalM;
-
-  if (totalDistEl) {
-    totalDistEl.textContent = `${km(totalM)} (${fmt(Math.round(totalM))} m)`;
-  }
-  if (totalTramosEl) {
-    totalTramosEl.textContent = `${dijK1.aristas.length} tramos (${dijK1.nodos.length} nodos)`;
-  }
-
-  const tramosCriticos = tramosConFuego + tramosConPoblacion + tramosSinTelecom;
-
-  if (veredictoEl && motivoEl) {
-    if (tramosConFuego > 0) {
-      veredictoEl.textContent = 'FALLA CRÍTICA EN VUELO';
-      veredictoEl.className = 'text-bad';
-      motivoEl.textContent = `Atraviesa ${tramosConFuego} tramo(s) con foco de incendio activo o pluma industrial.`;
-    } else if (tramosConPoblacion > 0) {
-      veredictoEl.textContent = 'INVIABLE: DAN 151';
-      veredictoEl.className = 'text-bad';
-      motivoEl.textContent = `Cruza ${tramosConPoblacion} tramo(s) sobre zonas densamente pobladas sin desvío de seguridad.`;
-    } else if (tramosSinTelecom > 0) {
-      veredictoEl.textContent = 'RIESGO: PÉRDIDA C2';
-      veredictoEl.className = 'text-warning';
-      motivoEl.textContent = `Cruza ${tramosSinTelecom} tramo(s) en zona de sombra sin cobertura de radiobases terrestres.`;
-    } else {
-      veredictoEl.textContent = 'SUBÓPTIMO (SIN METADATA)';
-      veredictoEl.className = 'text-warning';
-      motivoEl.textContent = 'Optimiza únicamente distancia geométrica sin verificar resiliencia multi-criterio.';
-    }
-  }
-
-  // Barra comparativa pedagógica
-  if (trackDist && trackDang) {
-    trackDist.style.width = '48%';
-    trackDist.textContent = `Distancia: ${km(totalM)} (Atajo físico 100%)`;
-
-    trackDang.style.width = '52%';
-    if (tramosCriticos > 0) {
-      trackDang.textContent = `Peligro: ${tramosCriticos} tramo(s) inviables (Supervivencia: ${metDijkstra.supervivenciaK1Pct.toFixed(1)}%)`;
-      trackDang.style.background = 'linear-gradient(90deg, #ea580c, #dc2626)';
-    } else {
-      trackDang.textContent = `Peligro: Sin resiliencia adaptativa (${metDijkstra.supervivenciaK1Pct.toFixed(1)}% supervivencia)`;
-      trackDang.style.background = 'linear-gradient(90deg, #f59e0b, #ea580c)';
-    }
-  }
-
-  if (meterCaption) {
-    meterCaption.innerHTML = `<strong>¿Por qué es el peor caso?</strong> Porque resuelve la conectividad matemática en el papel, pero en el mundo real el UAV se destruye al no considerar incendios, población ni cobertura C2.`;
-  }
-
-  // Renderizar tarjetas del stepper paso a paso
-  if (stepperList) {
-    stepperList.innerHTML = '';
-    tramosCalculados.forEach((t) => {
-      const card = document.createElement('div');
-      card.className = 'hud-step-card';
-      card.dataset.stepIndex = t.index;
-
-      let riesgoBadgeHtml = '<span class="hud-step-risk risk-safe"><span class="dot-live" style="background:#16a34a;width:6px;height:6px;display:inline-block;border-radius:50%;margin-right:4px;"></span>TRAMO DESPEJADO</span>';
-      if (t.hayFuego) {
-        riesgoBadgeHtml = '<span class="hud-step-risk risk-danger"><span class="dot-live" style="background:#dc2626;width:6px;height:6px;display:inline-block;border-radius:50%;margin-right:4px;"></span>FUEGO / PLUMA ACTIVA</span>';
-      } else if (t.hayPoblacion) {
-        riesgoBadgeHtml = '<span class="hud-step-risk risk-danger"><span class="dot-live" style="background:#ea580c;width:6px;height:6px;display:inline-block;border-radius:50%;margin-right:4px;"></span>DAN 151 URBANO</span>';
-      } else if (t.sinTelecom) {
-        riesgoBadgeHtml = '<span class="hud-step-risk" style="background:rgba(139,92,246,0.15);color:#7c3aed;border:1px solid rgba(139,92,246,0.3);"><span class="dot-live" style="background:#8b5cf6;width:6px;height:6px;display:inline-block;border-radius:50%;margin-right:4px;"></span>SIN ENLACE C2</span>';
-      } else if (t.haySismo) {
-        riesgoBadgeHtml = '<span class="hud-step-risk" style="background:rgba(234,179,8,0.15);color:#b45309;border:1px solid rgba(234,179,8,0.3);"><span class="dot-live" style="background:#d97706;width:6px;height:6px;display:inline-block;border-radius:50%;margin-right:4px;"></span>ALERTA SÍSMICA</span>';
-      }
-
-      const nomU = t.uNode?.name || `Vértice ${t.edge?.source}`;
-      const nomV = t.vNode?.name || `Vértice ${t.edge?.target}`;
-
-      card.innerHTML = `
-        <div class="hud-step-num">
-          <span>TRAMO ${String(t.index + 1).padStart(2, '0')}</span>
-          <span class="hud-step-cost">+${fmt(Math.round(t.costoTramo))} m</span>
-        </div>
-        <div style="font-size: 0.74rem; color: #f1f5f9; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${esc(nomU)} &rarr; ${esc(nomV)}">
-          ${esc(nomU)} &rarr; ${esc(nomV)}
-        </div>
-        <div class="hud-step-acum">
-          Acumulado: <strong>${fmt(Math.round(t.acumuladoM))} m</strong> (${(t.acumuladoM / 1000).toFixed(2)} km)
-        </div>
-        ${riesgoBadgeHtml}
-      `;
-
-      card.addEventListener('mouseenter', () => {
-        if (!simulacionVueloActiva) {
-          resaltarSegmentoEnMapa(t);
-        }
-      });
-
-      card.addEventListener('mouseleave', () => {
-        if (!simulacionVueloActiva) {
-          layerDijkstraAuditoria.clearLayers();
-        }
-      });
-
-      card.addEventListener('click', () => {
-        resaltarSegmentoEnMapa(t, true);
-        if (t.edge && t.edge.coords && t.edge.coords.length) {
-          const latlngs = t.edge.coords.map(c => [c[1], c[0]]);
-          mapa.fitBounds(L.latLngBounds(latlngs), { maxZoom: 16, padding: [60, 60] });
-        }
-      });
-
-      stepperList.appendChild(card);
-    });
-  }
-}
-
-function resaltarSegmentoEnMapa(t, fijarTooltip = false) {
-  layerDijkstraAuditoria.clearLayers();
-  if (!t || !t.edge || !t.edge.coords) return;
-
-  const latlngs = t.edge.coords.map(c => [c[1], c[0]]);
-  const poly = L.polyline(latlngs, {
-    color: '#facc15',
-    weight: 7,
-    opacity: 0.95,
-  }).addTo(layerDijkstraAuditoria);
-
-  const midpoint = latlngs[Math.floor(latlngs.length / 2)];
-  const riesgoTexto = t.hayFuego ? 'Pluma de fuego / Incendio'
-    : (t.hayPoblacion ? 'Zona urbana densa (DAN 151)'
-    : (t.sinTelecom ? 'Sin enlace de telemetría C2' : 'Nominal'));
-
-  const tooltipHtml = `
-    <div style="font-size:0.78rem;line-height:1.3;">
-      <strong style="color:#facc15;">Tramo ${t.index + 1}: +${Math.round(t.costoTramo)} m</strong><br>
-      ${esc(t.uNode?.name)} &rarr; ${esc(t.vNode?.name)}<br>
-      <span style="color:#94a3b8;">Acumulado: ${fmt(Math.round(t.acumuladoM))} m</span><br>
-      <strong>${riesgoTexto}</strong>
-    </div>`;
-
-  poly.bindTooltip(tooltipHtml, {
-    permanent: fijarTooltip,
-    sticky: !fijarTooltip,
-    direction: 'top',
-    className: 'tooltip-dijkstra-tramo',
-  }).openTooltip(midpoint);
-}
-
-function detenerSimulacionVuelo() {
-  simulacionVueloActiva = false;
-  if (simulacionTimerId) {
-    clearInterval(simulacionTimerId);
-    simulacionTimerId = null;
-  }
-  layerSimuladorUav.clearLayers();
-  layerDijkstraAuditoria.clearLayers();
-  marcadorDronSimulado = null;
-
-  const btnVuelo = document.getElementById('btn-hud-play-vuelo');
-  if (btnVuelo) btnVuelo.innerHTML = '<svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg><span>Simular Vuelo</span>';
-
-  const telemBox = document.getElementById('hud-flight-telemetry-box');
-  if (telemBox) telemBox.hidden = true;
-
-  document.querySelectorAll('.hud-step-card').forEach(c => c.classList.remove('active-step'));
-}
-
-function simularVueloUav() {
-  if (!rutaDijkstraActiva || !rutaDijkstraActiva.tramosCalculados || !rutaDijkstraActiva.tramosCalculados.length) {
-    return;
-  }
-
-  detenerSimulacionVuelo();
-  simulacionVueloActiva = true;
-
-  const btnVuelo = document.getElementById('btn-hud-play-vuelo');
-  if (btnVuelo) btnVuelo.innerHTML = '<svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg><span>Pausar Vuelo</span>';
-
-  const telemBox = document.getElementById('hud-flight-telemetry-box');
-  const stepInfo = document.getElementById('telemetry-step-info');
-  const distInfo = document.getElementById('telemetry-dist-info');
-  const statusInfo = document.getElementById('telemetry-status-info');
-  if (telemBox) telemBox.hidden = false;
-
-  const tramos = rutaDijkstraActiva.tramosCalculados;
-  const totalTramos = tramos.length;
-  const totalM = rutaDijkstraActiva.totalM;
-
-  // Interpolar camino de vuelo suave entre vértices
-  const puntosVuelo = [];
-  tramos.forEach((t) => {
-    const coords = t.edge.coords;
-    for (let c = 0; c < coords.length; c++) {
-      puntosVuelo.push({
-        lat: coords[c][1],
-        lon: coords[c][0],
-        tramoRef: t,
-      });
-    }
-  });
-
-  if (!puntosVuelo.length) return;
-
-  const dronHtml = `
-    <div class="drone-sim-icon-box">
-      <div class="drone-sim-radar" id="drone-radar-pulse"></div>
-      <svg class="drone-sim-svg" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="12" cy="12" r="3.5" fill="#0284c7" />
-        <path d="M12 2v4M12 18v4M2 12h4M18 12h4" stroke="#f8fafc" />
-        <circle cx="12" cy="4" r="2.2" fill="#38bdf8" />
-        <circle cx="12" cy="20" r="2.2" fill="#38bdf8" />
-        <circle cx="4" cy="12" r="2.2" fill="#38bdf8" />
-        <circle cx="20" cy="12" r="2.2" fill="#38bdf8" />
-      </svg>
-    </div>`;
-
-  const dronIcon = L.divIcon({
-    html: dronHtml,
-    className: 'dron-marker-leaflet',
-    iconSize: [38, 38],
-    iconAnchor: [19, 19],
-  });
-
-  marcadorDronSimulado = L.marker([puntosVuelo[0].lat, puntosVuelo[0].lon], {
-    icon: dronIcon,
-    zIndexOffset: 1000,
-  }).addTo(layerSimuladorUav);
-
-  let pIdx = 0;
-  let ultimoTramoIdx = -1;
-
-  simulacionTimerId = setInterval(() => {
-    if (!simulacionVueloActiva || pIdx >= puntosVuelo.length) {
-      if (pIdx >= puntosVuelo.length) {
-        if (btnVuelo) btnVuelo.innerHTML = '<svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg><span>Reiniciar Vuelo</span>';
-        if (statusInfo) {
-          statusInfo.textContent = 'Destino alcanzado (Misión fallida en peor caso)';
-          statusInfo.className = 'text-bad';
-        }
-      }
-      clearInterval(simulacionTimerId);
-      simulacionTimerId = null;
-      simulacionVueloActiva = false;
-      return;
-    }
-
-    const p = puntosVuelo[pIdx];
-    const t = p.tramoRef;
-
-    marcadorDronSimulado.setLatLng([p.lat, p.lon]);
-
-    if (t.index !== ultimoTramoIdx) {
-      ultimoTramoIdx = t.index;
-      resaltarSegmentoEnMapa(t, false);
-
-      // Actualizar tarjeta del stepper
-      document.querySelectorAll('.hud-step-card').forEach(c => c.classList.remove('active-step'));
-      const activeCard = document.querySelector(`.hud-step-card[data-step-index="${t.index}"]`);
-      if (activeCard) {
-        activeCard.classList.add('active-step');
-        activeCard.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-      }
-
-      // Actualizar telemetría
-      if (stepInfo) stepInfo.textContent = `Tramo ${t.index + 1}/${totalTramos}`;
-      if (distInfo) distInfo.textContent = `${(t.acumuladoM / 1000).toFixed(2)} km / ${km(totalM)}`;
-
-      const radarPulse = document.getElementById('drone-radar-pulse');
-      if (t.hayFuego) {
-        if (telemBox) telemBox.classList.add('telemetry-alert');
-        if (radarPulse) radarPulse.classList.add('danger-pulse');
-        if (statusInfo) {
-          statusInfo.textContent = 'ALERTA: FUEGO ACTIVO / PLUMA';
-          statusInfo.className = 'text-bad';
-        }
-      } else if (t.hayPoblacion) {
-        if (telemBox) telemBox.classList.add('telemetry-alert');
-        if (radarPulse) radarPulse.classList.add('danger-pulse');
-        if (statusInfo) {
-          statusInfo.textContent = 'ALERTA: ZONA URBANA (DAN 151)';
-          statusInfo.className = 'text-bad';
-        }
-      } else if (t.sinTelecom) {
-        if (telemBox) telemBox.classList.add('telemetry-alert');
-        if (radarPulse) radarPulse.classList.remove('danger-pulse');
-        if (statusInfo) {
-          statusInfo.textContent = 'ALERTA: PÉRDIDA ENLACE C2';
-          statusInfo.className = 'text-warning';
-        }
-      } else {
-        if (telemBox) telemBox.classList.remove('telemetry-alert');
-        if (radarPulse) radarPulse.classList.remove('danger-pulse');
-        if (statusInfo) {
-          statusInfo.textContent = 'Vuelo nominal';
-          statusInfo.className = 'text-good';
-        }
-      }
-    }
-
-    pIdx++;
-  }, 220);
-}
-
-iniciar();
-
-
-
 
 // =============================================================================
 // FASE 3: MÓDULOS DEL SIMULADOR - CLIMA EN VIVO, HUD TÁCTICO, RESTRICCIONES BLANDAS,
@@ -4892,10 +3805,10 @@ async function consultarClimaOpenMeteo() {
     const data = await resp.json();
     const cur = data.current || {};
 
-    const temp = cur.temperature_2m != null ? cur.temperature_2m.toFixed(1) : '15.8';
-    const hum = cur.relative_humidity_2m != null ? cur.relative_humidity_2m.toFixed(0) : '75';
+    const temp = cur.temperature_2m != null ? cur.temperature_2m.toFixed(1) : '--';
+    const hum = cur.relative_humidity_2m != null ? cur.relative_humidity_2m.toFixed(0) : '--';
     const lluvia = cur.precipitation != null ? cur.precipitation.toFixed(1) : '0.0';
-    const vientoMs = cur.wind_speed_10m != null ? (cur.wind_speed_10m / 3.6).toFixed(1) : '4.2';
+    const vientoMs = cur.wind_speed_10m != null ? (cur.wind_speed_10m / 3.6).toFixed(1) : '--';
     const hayLluvia = Number(lluvia) > 0.05;
 
     if (elTemp) elTemp.textContent = `${temp} °C`;
@@ -4923,15 +3836,15 @@ async function consultarClimaOpenMeteo() {
       if (elAlertaScav) elAlertaScav.style.display = 'none';
     }
   } catch (err) {
-    console.warn('Open-Meteo no disponible, usando fallback local:', err);
-    if (elTemp) elTemp.textContent = '16.2 °C';
-    if (elHum) elHum.textContent = 'HR 74%';
-    if (elViento) elViento.textContent = 'Viento 4.5 m/s (SO)';
-    if (elLluvia) elLluvia.textContent = '0.0 mm/h';
-    if (elIcono) elIcono.textContent = '☀️';
+    console.warn('Open-Meteo no disponible:', err);
+    if (elTemp) elTemp.textContent = '-- °C';
+    if (elHum) elHum.textContent = 'HR --%';
+    if (elViento) elViento.textContent = 'Viento -- m/s';
+    if (elLluvia) elLluvia.textContent = '-- mm/h';
+    if (elIcono) elIcono.textContent = '⚠️';
     if (elEstado) {
-      elEstado.textContent = 'Sin Lluvia (Simulado) · Apto';
-      elEstado.className = 'clima-estado-badge badge-seco';
+      elEstado.textContent = 'Sin conexión con Open-Meteo';
+      elEstado.className = 'clima-estado-badge';
     }
     if (elAlertaScav) elAlertaScav.style.display = 'none';
   }
@@ -5043,20 +3956,5 @@ function descargarCaminosCSV() {
   URL.revokeObjectURL(url);
 }
 
-// 6. GENERADOR DE BUFFER CONTINUO VISUAL (RADIO 200m EN LEAFLET)
-function generarBufferVisual(latlngs, radioMetros = 200) {
-  // Genera polilíneas ensanchadas y polígonos que simulan el buffer de 200m
-  const bufferGroup = L.featureGroup();
-  
-  // Banda amplia de zona de influencia
-  L.polyline(latlngs, {
-    color: '#0284c7',
-    weight: radioMetros / 5, // Representación a escala de visualización
-    opacity: 0.15,
-    lineCap: 'round',
-    lineJoin: 'round',
-    interactive: false
-  }).addTo(bufferGroup);
 
-  return bufferGroup;
-}
+iniciar();

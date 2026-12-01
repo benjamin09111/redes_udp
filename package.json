@@ -6,7 +6,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 8000 --strictPort",
-    "start": "vite --host 0.0.0.0 --port 8000 --strictPort"
+    "start": "vite --host 0.0.0.0 --port 8000 --strictPort",
+    "test": "node tests/test_motor.cjs",
+    "experimentos": "node experimentos/experimentos.cjs",
+    "atmosfera": "node experimentos/analisis_atmosfera.cjs",
+    "datos:sinca": "python experimentos/descargar_sinca.py",
+    "test:pgrouting": "node tests/test_pgrouting.cjs"
   },
   "keywords": [
     "uav",
@@ -20,6 +25,7 @@
   "author": "Benjamin Morales, Benjamin Polanco, Benjamin Aceituno, Aldo Morales",
   "license": "MIT",
   "devDependencies": {
+    "highs": "^1.16.0",
     "vite": "^8.3.5"
   }
 }

@@ -1,0 +1,80 @@
+contaminante,a,b,distancia_km,n,pearson,spearman
+SO2,La Greda,Los Maitenes,2.561,16996,-0.069,-0.352
+SO2,La Greda,Puchuncaví,7.001,17068,0.297,0.45
+SO2,La Greda,Sur,5.997,17096,-0.06,-0.132
+SO2,La Greda,Valle Alegre,7.493,17107,0.088,0.102
+SO2,La Greda,Centro Quintero,6.993,17055,-0.123,-0.08
+SO2,La Greda,Quintero,6.323,17077,0.174,0.082
+SO2,La Greda,Loncura,5.594,16506,0.003,0.033
+SO2,La Greda,Ventanas,0.942,16941,0.241,0.219
+SO2,Los Maitenes,Puchuncaví,6.657,17009,0.04,-0.228
+SO2,Los Maitenes,Sur,4.986,17038,0.442,0.574
+SO2,Los Maitenes,Valle Alegre,5.115,17048,0.227,0.274
+SO2,Los Maitenes,Centro Quintero,7.733,17003,0.179,0.187
+SO2,Los Maitenes,Quintero,7.613,17030,0.162,0.312
+SO2,Los Maitenes,Loncura,5.185,16448,0.255,0.073
+SO2,Los Maitenes,Ventanas,3.5,16887,0.172,-0.062
+SO2,Puchuncaví,Sur,11.621,17108,-0.061,-0.169
+SO2,Puchuncaví,Valle Alegre,10.209,17117,0.171,0.269
+SO2,Puchuncaví,Centro Quintero,13.926,17066,-0.009,-0.049
+SO2,Puchuncaví,Quintero,13.321,17091,0.221,0.092
+SO2,Puchuncaví,Loncura,11.815,16517,-0.097,-0.13
+SO2,Puchuncaví,Ventanas,7.284,16950,0.087,0.146
+SO2,Sur,Valle Alegre,4.521,17144,0.228,0.197
+SO2,Sur,Centro Quintero,4.753,17100,0.231,0.341
+SO2,Sur,Quintero,5.767,17119,0.25,0.433
+SO2,Sur,Loncura,1.333,16554,0.423,0.16
+SO2,Sur,Ventanas,6.637,16986,0.024,-0.103
+SO2,Valle Alegre,Centro Quintero,9.238,17111,0.103,0.063
+SO2,Valle Alegre,Quintero,10.042,17130,0.289,0.25
+SO2,Valle Alegre,Loncura,5.763,16556,-0.063,-0.213
+SO2,Valle Alegre,Ventanas,8.412,17002,0.051,0.117
+SO2,Centro Quintero,Quintero,1.72,17083,0.143,0.227
+SO2,Centro Quintero,Loncura,3.476,16504,0.108,0.162
+SO2,Centro Quintero,Ventanas,7.015,16960,0.029,-0.021
+SO2,Quintero,Loncura,4.434,16535,-0.104,-0.193
+SO2,Quintero,Ventanas,6.128,16971,0.048,-0.028
+SO2,Loncura,Ventanas,6.079,16396,0.204,0.294
+PM2.5,La Greda,Los Maitenes,2.561,16481,0.418,0.424
+PM2.5,La Greda,Centro Quintero,6.993,17331,0.715,0.627
+PM2.5,La Greda,Quintero,6.323,17227,0.629,0.659
+PM2.5,La Greda,Loncura,5.594,16180,0.59,0.593
+PM2.5,La Greda,Ventanas,0.942,15411,0.442,0.428
+PM2.5,Los Maitenes,Centro Quintero,7.733,16577,0.307,0.267
+PM2.5,Los Maitenes,Quintero,7.613,16488,0.34,0.374
+PM2.5,Los Maitenes,Loncura,5.185,15495,0.436,0.456
+PM2.5,Los Maitenes,Ventanas,3.5,14985,0.608,0.61
+PM2.5,Centro Quintero,Quintero,1.72,17340,0.686,0.666
+PM2.5,Centro Quintero,Loncura,3.476,16283,0.545,0.519
+PM2.5,Centro Quintero,Ventanas,7.015,15518,0.339,0.241
+PM2.5,Quintero,Loncura,4.434,16189,0.535,0.607
+PM2.5,Quintero,Ventanas,6.128,15414,0.326,0.327
+PM2.5,Loncura,Ventanas,6.079,14490,0.39,0.415
+PM10,La Greda,Los Maitenes,2.561,17123,0.566,0.616
+PM10,La Greda,Sur,5.997,17214,0.32,0.521
+PM10,La Greda,Valle Alegre,7.493,16171,0.375,0.433
+PM10,La Greda,Centro Quintero,6.993,17376,0.444,0.507
+PM10,La Greda,Quintero,6.323,17311,0.415,0.519
+PM10,La Greda,Loncura,5.594,16360,0.48,0.593
+PM10,La Greda,Ventanas,0.942,17130,0.492,0.649
+PM10,Los Maitenes,Sur,4.986,16988,0.46,0.659
+PM10,Los Maitenes,Valle Alegre,5.115,15965,0.445,0.498
+PM10,Los Maitenes,Centro Quintero,7.733,17161,0.553,0.574
+PM10,Los Maitenes,Quintero,7.613,17098,0.408,0.525
+PM10,Los Maitenes,Loncura,5.185,16163,0.552,0.635
+PM10,Los Maitenes,Ventanas,3.5,16926,0.503,0.616
+PM10,Sur,Valle Alegre,4.521,16085,0.362,0.525
+PM10,Sur,Centro Quintero,4.753,17246,0.409,0.558
+PM10,Sur,Quintero,5.767,17181,0.224,0.521
+PM10,Sur,Loncura,1.333,16248,0.412,0.614
+PM10,Sur,Ventanas,6.637,17020,0.346,0.667
+PM10,Valle Alegre,Centro Quintero,9.238,16215,0.394,0.417
+PM10,Valle Alegre,Quintero,10.042,16144,0.32,0.39
+PM10,Valle Alegre,Loncura,5.763,15253,0.347,0.415
+PM10,Valle Alegre,Ventanas,8.412,15988,0.506,0.57
+PM10,Centro Quintero,Quintero,1.72,17349,0.59,0.661
+PM10,Centro Quintero,Loncura,3.476,16406,0.402,0.446
+PM10,Centro Quintero,Ventanas,7.015,17192,0.479,0.577
+PM10,Quintero,Loncura,4.434,16339,0.315,0.455
+PM10,Quintero,Ventanas,6.128,17105,0.407,0.533
+PM10,Loncura,Ventanas,6.079,16166,0.46,0.626

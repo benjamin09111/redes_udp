@@ -30,8 +30,8 @@ def leer(ruta):
 # Archivos de datos: cada uno debe tener .md y un cargador cargar_<nombre>.py en su carpeta
 DATOS = {
     "infraestructura": ["nodos", "aristas", "zonas_urbanas"],
-    "metadata": ["sinca_calidad_aire", "srtm_relieve", "ine_manzanas", "osm_antenas"],
-    "amenazas": ["firms_incendios", "opensky_aeronaves", "openmeteo_viento", "openmeteo_niebla"],
+    "metadata": ["sinca_calidad_aire", "srtm_relieve", "ine_manzanas", "osm_antenas", "osm_obstaculos"],
+    "amenazas": ["firms_incendios", "opensky_aeronaves", "openmeteo_viento", "openmeteo_niebla", "metno_lluvia"],
 }
 
 
@@ -42,8 +42,8 @@ def chequear_entregables():
 
     check("1 · extractor de infraestructura", (RAIZ / "infraestructura/extraer_infraestructura.py").exists())
     extractores = {
-        "metadata": ["sinca_calidad_aire", "srtm_relieve", "ine_manzanas", "osm_antenas"],
-        "amenazas": ["firms_incendios", "opensky_aeronaves", "openmeteo_viento", "openmeteo_niebla"],
+        "metadata": ["sinca_calidad_aire", "srtm_relieve", "ine_manzanas", "osm_antenas", "osm_obstaculos"],
+        "amenazas": ["firms_incendios", "opensky_aeronaves", "openmeteo_viento", "openmeteo_niebla", "metno_lluvia"],
     }
     for carpeta, lista in extractores.items():
         check(f"2-3 · {carpeta}: {len(lista)} extractores (n = 4 integrantes)",

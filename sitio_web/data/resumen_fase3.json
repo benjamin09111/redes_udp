@@ -1,0 +1,442 @@
+{
+ "generado": "2026-12-01T16:08:55.153Z",
+ "escenario": "contingencia",
+ "monte_carlo": {
+  "N": 20000,
+  "semilla": 2026
+ },
+ "destinos": [
+  {
+   "codigo": "sinca_puchuncavi",
+   "nombre": "Estación SINCA Puchuncaví",
+   "tecnicas": {
+    "dijkstra_distancia": {
+     "estado": "cruza bloqueo",
+     "longitud_km": 14.668,
+     "longitud_P2_km": 15.798,
+     "computo_ms": 1.088,
+     "pct_densas": 5.8,
+     "pct_sin_c2": 53.7,
+     "resiliencia_R": 0.03618,
+     "supervivencia_mc_pct": 0,
+     "delta_R_vs_dijkstra": 0,
+     "D_buf": null
+    },
+    "milp_exacto": {
+     "estado": "Infeasible",
+     "longitud_km": null,
+     "longitud_P2_km": null,
+     "computo_ms": 81.999,
+     "pct_densas": null,
+     "pct_sin_c2": null,
+     "resiliencia_R": null,
+     "supervivencia_mc_pct": 0,
+     "delta_R_vs_dijkstra": null,
+     "D_buf": null
+    },
+    "dijkstra_multicriterio": {
+     "estado": "fuera de alcance",
+     "longitud_km": 16.798,
+     "longitud_P2_km": null,
+     "computo_ms": 0.505,
+     "pct_densas": 3.4,
+     "pct_sin_c2": 47.4,
+     "resiliencia_R": 0.69203,
+     "supervivencia_mc_pct": 0,
+     "delta_R_vs_dijkstra": null,
+     "D_buf": null
+    },
+    "metaheuristica_akgun": {
+     "estado": "fuera de alcance",
+     "longitud_km": 16.798,
+     "longitud_P2_km": 18.619,
+     "computo_ms": 179.356,
+     "pct_densas": 3.4,
+     "pct_sin_c2": 47.4,
+     "resiliencia_R": 0.85086,
+     "supervivencia_mc_pct": 0,
+     "delta_R_vs_dijkstra": null,
+     "D_buf": 0.3179
+    }
+   }
+  },
+  {
+   "codigo": "sinca_campiche",
+   "nombre": "Estación SINCA Campiche",
+   "tecnicas": {
+    "dijkstra_distancia": {
+     "estado": "cruza bloqueo",
+     "longitud_km": 9.849,
+     "longitud_P2_km": 10.858,
+     "computo_ms": 0.808,
+     "pct_densas": 4.3,
+     "pct_sin_c2": 65.8,
+     "resiliencia_R": 0.03998,
+     "supervivencia_mc_pct": 0,
+     "delta_R_vs_dijkstra": 0,
+     "D_buf": null
+    },
+    "milp_exacto": {
+     "estado": "Infeasible",
+     "longitud_km": null,
+     "longitud_P2_km": null,
+     "computo_ms": 72.793,
+     "pct_densas": null,
+     "pct_sin_c2": null,
+     "resiliencia_R": null,
+     "supervivencia_mc_pct": 0,
+     "delta_R_vs_dijkstra": null,
+     "D_buf": null
+    },
+    "dijkstra_multicriterio": {
+     "estado": "fuera de alcance",
+     "longitud_km": 11.96,
+     "longitud_P2_km": null,
+     "computo_ms": 0.35,
+     "pct_densas": 3.5,
+     "pct_sin_c2": 54.9,
+     "resiliencia_R": 0.74798,
+     "supervivencia_mc_pct": 0,
+     "delta_R_vs_dijkstra": null,
+     "D_buf": null
+    },
+    "metaheuristica_akgun": {
+     "estado": "fuera de alcance",
+     "longitud_km": 11.96,
+     "longitud_P2_km": 13.677,
+     "computo_ms": 104.726,
+     "pct_densas": 3.5,
+     "pct_sin_c2": 54.9,
+     "resiliencia_R": 0.90568,
+     "supervivencia_mc_pct": 0,
+     "delta_R_vs_dijkstra": null,
+     "D_buf": 0.3967
+    }
+   }
+  },
+  {
+   "codigo": "sinca_ventanas",
+   "nombre": "Estación SINCA Ventanas",
+   "tecnicas": {
+    "dijkstra_distancia": {
+     "estado": "cruza bloqueo",
+     "longitud_km": 7.911,
+     "longitud_P2_km": 8.71,
+     "computo_ms": 0.684,
+     "pct_densas": 9.5,
+     "pct_sin_c2": 57.5,
+     "resiliencia_R": 0.07676,
+     "supervivencia_mc_pct": 0,
+     "delta_R_vs_dijkstra": 0,
+     "D_buf": null
+    },
+    "milp_exacto": {
+     "estado": "factible",
+     "longitud_km": 9.942,
+     "longitud_P2_km": null,
+     "computo_ms": 77.565,
+     "pct_densas": 7.2,
+     "pct_sin_c2": 45.7,
+     "resiliencia_R": 0.78412,
+     "supervivencia_mc_pct": 78.77,
+     "delta_R_vs_dijkstra": 0.70736,
+     "D_buf": null
+    },
+    "dijkstra_multicriterio": {
+     "estado": "factible",
+     "longitud_km": 9.942,
+     "longitud_P2_km": null,
+     "computo_ms": 0.309,
+     "pct_densas": 7.2,
+     "pct_sin_c2": 45.7,
+     "resiliencia_R": 0.78412,
+     "supervivencia_mc_pct": 78.77,
+     "delta_R_vs_dijkstra": 0.70736,
+     "D_buf": null
+    },
+    "metaheuristica_akgun": {
+     "estado": "factible",
+     "longitud_km": 9.942,
+     "longitud_P2_km": null,
+     "computo_ms": 21.072,
+     "pct_densas": 7.2,
+     "pct_sin_c2": 45.7,
+     "resiliencia_R": 0.78412,
+     "supervivencia_mc_pct": 78.77,
+     "delta_R_vs_dijkstra": 0.70736,
+     "D_buf": null
+    }
+   }
+  },
+  {
+   "codigo": "sinca_la_greda",
+   "nombre": "Estación SINCA La Greda",
+   "tecnicas": {
+    "dijkstra_distancia": {
+     "estado": "cruza bloqueo",
+     "longitud_km": 6.824,
+     "longitud_P2_km": 7.601,
+     "computo_ms": 0.615,
+     "pct_densas": 6.3,
+     "pct_sin_c2": 50.7,
+     "resiliencia_R": 0.08308,
+     "supervivencia_mc_pct": 0,
+     "delta_R_vs_dijkstra": 0,
+     "D_buf": null
+    },
+    "milp_exacto": {
+     "estado": "factible",
+     "longitud_km": 8.855,
+     "longitud_P2_km": null,
+     "computo_ms": 77.091,
+     "pct_densas": 4.8,
+     "pct_sin_c2": 39.1,
+     "resiliencia_R": 0.83384,
+     "supervivencia_mc_pct": 83.58,
+     "delta_R_vs_dijkstra": 0.75076,
+     "D_buf": null
+    },
+    "dijkstra_multicriterio": {
+     "estado": "factible",
+     "longitud_km": 8.855,
+     "longitud_P2_km": null,
+     "computo_ms": 0.571,
+     "pct_densas": 4.8,
+     "pct_sin_c2": 39.1,
+     "resiliencia_R": 0.83384,
+     "supervivencia_mc_pct": 83.58,
+     "delta_R_vs_dijkstra": 0.75076,
+     "D_buf": null
+    },
+    "metaheuristica_akgun": {
+     "estado": "factible",
+     "longitud_km": 8.855,
+     "longitud_P2_km": 10.314,
+     "computo_ms": 41.896,
+     "pct_densas": 4.8,
+     "pct_sin_c2": 39.1,
+     "resiliencia_R": 0.93969,
+     "supervivencia_mc_pct": 93.89,
+     "delta_R_vs_dijkstra": 0.85661,
+     "D_buf": 0.4079
+    }
+   }
+  },
+  {
+   "codigo": "sinca_quintero",
+   "nombre": "Estación SINCA Quintero",
+   "tecnicas": {
+    "dijkstra_distancia": {
+     "estado": "factible",
+     "longitud_km": 2.352,
+     "longitud_P2_km": 2.821,
+     "computo_ms": 0.431,
+     "pct_densas": 45.2,
+     "pct_sin_c2": 0,
+     "resiliencia_R": 0.99134,
+     "supervivencia_mc_pct": 98.94,
+     "delta_R_vs_dijkstra": 0,
+     "D_buf": null
+    },
+    "milp_exacto": {
+     "estado": "factible",
+     "longitud_km": 2.758,
+     "longitud_P2_km": null,
+     "computo_ms": 70.937,
+     "pct_densas": 23.3,
+     "pct_sin_c2": 0,
+     "resiliencia_R": 0.93693,
+     "supervivencia_mc_pct": 93.78,
+     "delta_R_vs_dijkstra": -0.05441,
+     "D_buf": null
+    },
+    "dijkstra_multicriterio": {
+     "estado": "factible",
+     "longitud_km": 2.758,
+     "longitud_P2_km": null,
+     "computo_ms": 0.202,
+     "pct_densas": 23.3,
+     "pct_sin_c2": 0,
+     "resiliencia_R": 0.93693,
+     "supervivencia_mc_pct": 93.78,
+     "delta_R_vs_dijkstra": -0.05441,
+     "D_buf": null
+    },
+    "metaheuristica_akgun": {
+     "estado": "factible",
+     "longitud_km": 2.758,
+     "longitud_P2_km": 3.328,
+     "computo_ms": 66.956,
+     "pct_densas": 23.3,
+     "pct_sin_c2": 0,
+     "resiliencia_R": 0.99497,
+     "supervivencia_mc_pct": 99.46,
+     "delta_R_vs_dijkstra": 0.00363,
+     "D_buf": 0.6067
+    }
+   }
+  },
+  {
+   "codigo": "sinca_centro_quintero",
+   "nombre": "Estación SINCA Centro Quintero",
+   "tecnicas": {
+    "dijkstra_distancia": {
+     "estado": "factible",
+     "longitud_km": 1.692,
+     "longitud_P2_km": 1.911,
+     "computo_ms": 0.529,
+     "pct_densas": 26.8,
+     "pct_sin_c2": 0,
+     "resiliencia_R": 0.99781,
+     "supervivencia_mc_pct": 99.72,
+     "delta_R_vs_dijkstra": 0,
+     "D_buf": null
+    },
+    "milp_exacto": {
+     "estado": "factible",
+     "longitud_km": 1.737,
+     "longitud_P2_km": null,
+     "computo_ms": 75.201,
+     "pct_densas": 22,
+     "pct_sin_c2": 0,
+     "resiliencia_R": 0.96149,
+     "supervivencia_mc_pct": 96.34,
+     "delta_R_vs_dijkstra": -0.03632,
+     "D_buf": null
+    },
+    "dijkstra_multicriterio": {
+     "estado": "factible",
+     "longitud_km": 1.737,
+     "longitud_P2_km": null,
+     "computo_ms": 0.126,
+     "pct_densas": 22,
+     "pct_sin_c2": 0,
+     "resiliencia_R": 0.96149,
+     "supervivencia_mc_pct": 96.34,
+     "delta_R_vs_dijkstra": -0.03632,
+     "D_buf": null
+    },
+    "metaheuristica_akgun": {
+     "estado": "factible",
+     "longitud_km": 1.737,
+     "longitud_P2_km": 1.979,
+     "computo_ms": 37.919,
+     "pct_densas": 22,
+     "pct_sin_c2": 0,
+     "resiliencia_R": 0.99812,
+     "supervivencia_mc_pct": 99.74,
+     "delta_R_vs_dijkstra": 0.00031,
+     "D_buf": 0.1303
+    }
+   }
+  },
+  {
+   "codigo": "sinca_loncura",
+   "nombre": "Estación SINCA Loncura",
+   "tecnicas": {
+    "dijkstra_distancia": {
+     "estado": "factible",
+     "longitud_km": 2.38,
+     "longitud_P2_km": 2.918,
+     "computo_ms": 0.438,
+     "pct_densas": 3.6,
+     "pct_sin_c2": 0,
+     "resiliencia_R": 0.9992,
+     "supervivencia_mc_pct": 99.94,
+     "delta_R_vs_dijkstra": 0,
+     "D_buf": null
+    },
+    "milp_exacto": {
+     "estado": "factible",
+     "longitud_km": 2.381,
+     "longitud_P2_km": null,
+     "computo_ms": 81.844,
+     "pct_densas": 3.5,
+     "pct_sin_c2": 0,
+     "resiliencia_R": 0.98153,
+     "supervivencia_mc_pct": 98.17,
+     "delta_R_vs_dijkstra": -0.01767,
+     "D_buf": null
+    },
+    "dijkstra_multicriterio": {
+     "estado": "factible",
+     "longitud_km": 2.381,
+     "longitud_P2_km": null,
+     "computo_ms": 0.139,
+     "pct_densas": 3.5,
+     "pct_sin_c2": 0,
+     "resiliencia_R": 0.98153,
+     "supervivencia_mc_pct": 98.17,
+     "delta_R_vs_dijkstra": -0.01767,
+     "D_buf": null
+    },
+    "metaheuristica_akgun": {
+     "estado": "factible",
+     "longitud_km": 2.381,
+     "longitud_P2_km": 2.531,
+     "computo_ms": 13.277,
+     "pct_densas": 3.5,
+     "pct_sin_c2": 0,
+     "resiliencia_R": 0.98301,
+     "supervivencia_mc_pct": 98.36,
+     "delta_R_vs_dijkstra": -0.01619,
+     "D_buf": 0.0536
+    }
+   }
+  },
+  {
+   "codigo": "sinca_sur",
+   "nombre": "Estación SINCA Sur",
+   "tecnicas": {
+    "dijkstra_distancia": {
+     "estado": "factible",
+     "longitud_km": 3.775,
+     "longitud_P2_km": 4.409,
+     "computo_ms": 0.549,
+     "pct_densas": 3.6,
+     "pct_sin_c2": 0,
+     "resiliencia_R": 0.99815,
+     "supervivencia_mc_pct": 99.8,
+     "delta_R_vs_dijkstra": 0,
+     "D_buf": null
+    },
+    "milp_exacto": {
+     "estado": "factible",
+     "longitud_km": 3.776,
+     "longitud_P2_km": null,
+     "computo_ms": 74.228,
+     "pct_densas": 3.5,
+     "pct_sin_c2": 0,
+     "resiliencia_R": 0.97083,
+     "supervivencia_mc_pct": 97.05,
+     "delta_R_vs_dijkstra": -0.02732,
+     "D_buf": null
+    },
+    "dijkstra_multicriterio": {
+     "estado": "factible",
+     "longitud_km": 3.776,
+     "longitud_P2_km": null,
+     "computo_ms": 0.218,
+     "pct_densas": 3.5,
+     "pct_sin_c2": 0,
+     "resiliencia_R": 0.97083,
+     "supervivencia_mc_pct": 97.05,
+     "delta_R_vs_dijkstra": -0.02732,
+     "D_buf": null
+    },
+    "metaheuristica_akgun": {
+     "estado": "factible",
+     "longitud_km": 3.776,
+     "longitud_P2_km": 3.968,
+     "computo_ms": 27.601,
+     "pct_densas": 3.5,
+     "pct_sin_c2": 0,
+     "resiliencia_R": 0.99244,
+     "supervivencia_mc_pct": 99.21,
+     "delta_R_vs_dijkstra": -0.00571,
+     "D_buf": 0.6183
+    }
+   }
+  }
+ ]
+}

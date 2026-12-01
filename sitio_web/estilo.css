@@ -697,7 +697,7 @@ select:disabled {
   position: absolute;
   top: 65px;
   left: 70px;
-  width: 330px;
+  width: 440px;
   max-width: calc(100vw - 420px);
   background: #ffffff;
   border-radius: var(--radius-xs);
@@ -3410,7 +3410,7 @@ table.pop td {
 
 .tabla-comparativa-resiliencia th,
 .tabla-comparativa-resiliencia td {
-  padding: 6px 10px;
+  padding: 5px 6px;
   border-bottom: 1px solid var(--borde);
 }
 
@@ -3472,3 +3472,46 @@ table.pop td {
   border-radius: 4px;
   border: 1px solid rgba(255, 255, 255, 0.4);
 }
+
+/* Tabla de técnicas (mision.js): columnas numéricas alineadas y sin quiebre */
+#tabla-tecnicas-body td:not(:first-child),
+.tabla-comparativa-resiliencia th:not(:first-child) {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Simulación de fallas */
+#bloque-fallas { margin-top: 10px; }
+.fallas-controles { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+.fallas-campo { display: inline-flex; align-items: center; gap: 4px; font-size: 0.72rem; color: var(--texto-sec, #475569); }
+.fallas-campo input { width: 78px; padding: 3px 5px; font-size: 0.72rem; border: 1px solid var(--borde, #cbd5e1); border-radius: 4px; }
+.leyenda-pfalla { display: flex; align-items: center; gap: 6px; font-size: 0.7rem; margin-top: 4px; }
+.leyenda-pfalla .barra { flex: 1; height: 8px; border-radius: 4px; background: linear-gradient(90deg, #22c55e, #eab308, #f97316, #dc2626, #7f1d1d); }
+
+/* Muestreo atmosférico (ejes Z y X) */
+#bloque-atmosfera { margin-top: 10px; }
+.met-controles { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 8px; }
+.met-controles select { font-size: 0.72rem; padding: 2px 4px; border: 1px solid var(--borde, #cbd5e1); border-radius: 4px; }
+.graficos-atm { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+.grafico-titulo { font-size: 0.68rem; font-weight: 700; color: #334155; margin-bottom: 2px; }
+.graficos-atm svg { width: 100%; height: auto; display: block; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 4px; }
+.graficos-atm svg text { font-family: inherit; font-size: 9px; fill: #475569; }
+.tabla-evidencia { width: 100%; border-collapse: collapse; font-size: 0.68rem; margin-top: 4px; }
+.tabla-evidencia th, .tabla-evidencia td { padding: 2px 4px; border-bottom: 1px solid #e2e8f0; text-align: right; }
+.tabla-evidencia th:first-child, .tabla-evidencia td:first-child { text-align: left; }
+
+.preferencias-usuario { border: 1px solid #e2e8f0; border-radius: 6px; padding: 6px 8px; margin: 6px 0 8px; background: #f8fafc; }
+#banner-delta-r { margin-top: 8px; }
+.delta-r-badge.negativo { background: #fee2e2; color: #b91c1c; }
+
+/* Modo figura (?figura=1): sólo el mapa, para exportar figuras del paper */
+body.modo-figura header, body.modo-figura .app-navbar, body.modo-figura #panel,
+body.modo-figura .uav-hud-bar, body.modo-figura .widget-clima-vivo, body.modo-figura .mapa-leyenda-nodos,
+body.modo-figura .mapa-leyenda-card, body.modo-figura .mapa-footer-bar, body.modo-figura .leaflet-control-zoom,
+body.modo-figura .leaflet-control-layers, body.modo-figura #ventana-resultados-uav { display: none !important; }
+body.modo-figura main { display: block; height: 100vh; }
+body.modo-figura .mapa-viewport { position: fixed; inset: 0; }
+body.modo-figura #mapa { height: 100vh !important; width: 100vw !important; }
+.leyenda-figura { position: absolute; left: 14px; bottom: 14px; z-index: 1000; background: rgba(255,255,255,.95); border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px 10px; font-size: 13px; line-height: 1.5; color: #0f172a; }
+.leyenda-figura span.l { display: inline-block; width: 26px; vertical-align: middle; margin-right: 6px; border-top-width: 4px; }

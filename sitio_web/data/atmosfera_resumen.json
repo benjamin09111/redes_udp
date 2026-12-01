@@ -1,0 +1,173 @@
+{
+ "generado": "2026-12-01T15:47:53.493Z",
+ "periodo": "2024-01-01T00:00 a 2025-12-31T23:00",
+ "horizontal": {
+  "SO2": {
+   "cv_espacial_mediana": 0.465,
+   "razon_max_min_mediana": 5.01,
+   "pearson_mediana": 0.126,
+   "longitud_correlacion_km": 3.692,
+   "pct_episodios_una_estacion": 36.932,
+   "horas": 17535
+  },
+  "PM2.5": {
+   "cv_espacial_mediana": 0.401,
+   "razon_max_min_mediana": 3,
+   "pearson_mediana": 0.442,
+   "longitud_correlacion_km": 7.341,
+   "pct_episodios_una_estacion": 17.714,
+   "horas": 17483
+  },
+  "PM10": {
+   "cv_espacial_mediana": 0.381,
+   "razon_max_min_mediana": 3.143,
+   "pearson_mediana": 0.413,
+   "longitud_correlacion_km": 7.197,
+   "pct_episodios_una_estacion": 38.764,
+   "horas": 17535
+  }
+ },
+ "capa_limite": {
+  "horas_con_hmix": 13179,
+  "hmix_m": {
+   "p10": 30,
+   "p25": 70,
+   "mediana": 180,
+   "p75": 330,
+   "p90": 465
+  },
+  "pct_hmix_bajo_chimenea_mas_baja": 25.73,
+  "pct_hmix_bajo_chimenea_mas_alta": 41.665,
+  "pct_zmision_limitada_por_hmix": 44.047,
+  "clases_pasquill_pct": {
+   "A": 0.258,
+   "B": 26.808,
+   "C": 20.548,
+   "D": 9.788,
+   "E": 22.111,
+   "F": 20.487
+  },
+  "alturas_chimeneas_m": [
+   140,
+   120,
+   115,
+   110,
+   75
+  ],
+  "viento_tipico": {
+   "dir_desde": 225,
+   "frecuencia_pct": 20.776,
+   "u10_mediana": 4.05,
+   "hmix_mediana": 245,
+   "clase_modal": "C",
+   "rosa_pct": [
+    {
+     "dir": 0,
+     "pct": 7.106
+    },
+    {
+     "dir": 22.5,
+     "pct": 6.79
+    },
+    {
+     "dir": 45,
+     "pct": 5.435
+    },
+    {
+     "dir": 67.5,
+     "pct": 3.115
+    },
+    {
+     "dir": 90,
+     "pct": 3.74
+    },
+    {
+     "dir": 112.5,
+     "pct": 4.194
+    },
+    {
+     "dir": 135,
+     "pct": 4.056
+    },
+    {
+     "dir": 157.5,
+     "pct": 3.399
+    },
+    {
+     "dir": 180,
+     "pct": 5.216
+    },
+    {
+     "dir": 202.5,
+     "pct": 8.615
+    },
+    {
+     "dir": 225,
+     "pct": 20.776
+    },
+    {
+     "dir": 247.5,
+     "pct": 10.846
+    },
+    {
+     "dir": 270,
+     "pct": 4.908
+    },
+    {
+     "dir": 292.5,
+     "pct": 3.367
+    },
+    {
+     "dir": 315,
+     "pct": 3.659
+    },
+    {
+     "dir": 337.5,
+     "pct": 4.778
+    }
+   ]
+  }
+ },
+ "vertical": {
+  "Campiche": {
+   "razon_z120_suelo": 1.56,
+   "pct_horas_altura_mayor_2x_suelo": 6.125,
+   "pct_horas_pluma_solo_en_altura": 4.072
+  },
+  "La Greda": {
+   "razon_z120_suelo": 2.828,
+   "pct_horas_altura_mayor_2x_suelo": 22.065,
+   "pct_horas_pluma_solo_en_altura": 7.333
+  },
+  "Puchuncaví": {
+   "razon_z120_suelo": 1.301,
+   "pct_horas_altura_mayor_2x_suelo": 4.381,
+   "pct_horas_pluma_solo_en_altura": 2.434
+  },
+  "Sur": {
+   "razon_z120_suelo": 1.255,
+   "pct_horas_altura_mayor_2x_suelo": 2.361,
+   "pct_horas_pluma_solo_en_altura": 1.412
+  },
+  "Centro Quintero": {
+   "razon_z120_suelo": 5.643,
+   "pct_horas_altura_mayor_2x_suelo": 7.504,
+   "pct_horas_pluma_solo_en_altura": 6.685
+  },
+  "Quintero": {
+   "razon_z120_suelo": 7.079,
+   "pct_horas_altura_mayor_2x_suelo": 7.488,
+   "pct_horas_pluma_solo_en_altura": 6.725
+  },
+  "Loncura": {
+   "razon_z120_suelo": 2.711,
+   "pct_horas_altura_mayor_2x_suelo": 8.721,
+   "pct_horas_pluma_solo_en_altura": 6.498
+  },
+  "Ventanas": {
+   "razon_z120_suelo": 9.056,
+   "pct_horas_altura_mayor_2x_suelo": 9.118,
+   "pct_horas_pluma_solo_en_altura": 4.226
+  }
+ }
+}

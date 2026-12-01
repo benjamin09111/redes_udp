@@ -1,0 +1,805 @@
+{
+  "generado": "2026-12-01T15:47:53.493Z",
+  "periodo": "2024-01-01T00:00 a 2025-12-31T23:00",
+  "fuentes": {
+    "sinca": "SINCA (MMA), apub.tsindico2.cgi, series horarias; valor validado, si no preliminar, si no no validado",
+    "era5": "Open-Meteo Historical Weather API (reanálisis ERA5), punto -32.755, -71.482",
+    "chimeneas": [
+      {
+        "nombre": "Chimenea Central Campiche (AES Andes)",
+        "altura_m": 140
+      },
+      {
+        "nombre": "Chimenea Complejo Ventanas #3",
+        "altura_m": 120
+      },
+      {
+        "nombre": "Chimenea Complejo Ventanas #2",
+        "altura_m": 115
+      },
+      {
+        "nombre": "Chimenea Complejo Ventanas #1",
+        "altura_m": 110
+      },
+      {
+        "nombre": "Chimenea Central Quintero #1 (Enel / Nehuenco)",
+        "altura_m": 75
+      }
+    ],
+    "nota_horario": "SINCA y ERA5 se alinean por hora local (America/Santiago); puede haber desfase de 1 h en los cambios de horario."
+  },
+  "horizontal": {
+    "SO2": {
+      "estaciones": [
+        {
+          "clave": "503",
+          "nombre": "La Greda",
+          "n": 17294,
+          "media": 2.934,
+          "p50": 2.94,
+          "p95": 4.79,
+          "p99": 5.71,
+          "max": 16.42,
+          "pct_validado": 0
+        },
+        {
+          "clave": "504",
+          "nombre": "Los Maitenes",
+          "n": 17238,
+          "media": 4.179,
+          "p50": 3.84,
+          "p95": 6.26,
+          "p99": 11.205,
+          "max": 38.81,
+          "pct_validado": 0
+        },
+        {
+          "clave": "505",
+          "nombre": "Puchuncaví",
+          "n": 17306,
+          "media": 4.912,
+          "p50": 4.81,
+          "p95": 7.567,
+          "p99": 12.87,
+          "max": 39.52,
+          "pct_validado": 0
+        },
+        {
+          "clave": "506",
+          "nombre": "Sur",
+          "n": 17340,
+          "media": 3.873,
+          "p50": 3.68,
+          "p95": 5.69,
+          "p99": 9.062,
+          "max": 33.2,
+          "pct_validado": 0
+        },
+        {
+          "clave": "507",
+          "nombre": "Valle Alegre",
+          "n": 17344,
+          "media": 3.272,
+          "p50": 2.93,
+          "p95": 5.34,
+          "p99": 9.8,
+          "max": 27.39,
+          "pct_validado": 0
+        },
+        {
+          "clave": "539",
+          "nombre": "Centro Quintero",
+          "n": 17301,
+          "media": 3.324,
+          "p50": 2.96,
+          "p95": 7.2,
+          "p99": 11.38,
+          "max": 26.71,
+          "pct_validado": 0
+        },
+        {
+          "clave": "540",
+          "nombre": "Quintero",
+          "n": 17320,
+          "media": 2.65,
+          "p50": 2.27,
+          "p95": 5.19,
+          "p99": 6.39,
+          "max": 15.3,
+          "pct_validado": 0
+        },
+        {
+          "clave": "547",
+          "nombre": "Loncura",
+          "n": 16732,
+          "media": 0.895,
+          "p50": 0.77,
+          "p95": 1.944,
+          "p99": 3.05,
+          "max": 16.79,
+          "pct_validado": 0
+        },
+        {
+          "clave": "548",
+          "nombre": "Ventanas",
+          "n": 17180,
+          "media": 2.84,
+          "p50": 2.74,
+          "p95": 4.09,
+          "p99": 6.39,
+          "max": 22.94,
+          "pct_validado": 0
+        }
+      ],
+      "horas_analizadas": 17535,
+      "minimo_estaciones_por_hora": 6,
+      "cv_espacial": {
+        "p25": 0.415,
+        "mediana": 0.465,
+        "p75": 0.519
+      },
+      "razon_max_min": {
+        "mediana": 5.01,
+        "p90": 7.48
+      },
+      "correlacion_pares": {
+        "n_pares": 36,
+        "pearson_mediana": 0.126,
+        "pearson_min": -0.123,
+        "pearson_max": 0.442
+      },
+      "longitud_correlacion_km": 3.692,
+      "episodios": {
+        "umbral_max_red": 15.437,
+        "n": 176,
+        "estaciones_sobre_p95_mediana": 2,
+        "pct_episodios_una_estacion": 36.932,
+        "total_estaciones": 9
+      }
+    },
+    "PM2.5": {
+      "estaciones": [
+        {
+          "clave": "503",
+          "nombre": "La Greda",
+          "n": 17379,
+          "media": 15.526,
+          "p50": 13,
+          "p95": 37.1,
+          "p99": 60,
+          "max": 118,
+          "pct_validado": 0
+        },
+        {
+          "clave": "504",
+          "nombre": "Los Maitenes",
+          "n": 16621,
+          "media": 12.853,
+          "p50": 11,
+          "p95": 29,
+          "p99": 39,
+          "max": 111,
+          "pct_validado": 0
+        },
+        {
+          "clave": "539",
+          "nombre": "Centro Quintero",
+          "n": 17495,
+          "media": 14.189,
+          "p50": 11,
+          "p95": 37,
+          "p99": 65,
+          "max": 157,
+          "pct_validado": 0
+        },
+        {
+          "clave": "540",
+          "nombre": "Quintero",
+          "n": 17386,
+          "media": 14.764,
+          "p50": 12,
+          "p95": 35,
+          "p99": 59,
+          "max": 205,
+          "pct_validado": 0
+        },
+        {
+          "clave": "547",
+          "nombre": "Loncura",
+          "n": 16329,
+          "media": 11.98,
+          "p50": 10,
+          "p95": 27,
+          "p99": 43,
+          "max": 199,
+          "pct_validado": 0
+        },
+        {
+          "clave": "548",
+          "nombre": "Ventanas",
+          "n": 15547,
+          "media": 18.091,
+          "p50": 15,
+          "p95": 42,
+          "p99": 57,
+          "max": 189,
+          "pct_validado": 0
+        }
+      ],
+      "horas_analizadas": 17483,
+      "minimo_estaciones_por_hora": 4,
+      "cv_espacial": {
+        "p25": 0.288,
+        "mediana": 0.401,
+        "p75": 0.542
+      },
+      "razon_max_min": {
+        "mediana": 3,
+        "p90": 7.8
+      },
+      "correlacion_pares": {
+        "n_pares": 15,
+        "pearson_mediana": 0.442,
+        "pearson_min": 0.307,
+        "pearson_max": 0.715
+      },
+      "longitud_correlacion_km": 7.341,
+      "episodios": {
+        "umbral_max_red": 81.18,
+        "n": 175,
+        "estaciones_sobre_p95_mediana": 4,
+        "pct_episodios_una_estacion": 17.714,
+        "total_estaciones": 6
+      }
+    },
+    "PM10": {
+      "estaciones": [
+        {
+          "clave": "503",
+          "nombre": "La Greda",
+          "n": 17439,
+          "media": 38.775,
+          "p50": 33,
+          "p95": 87,
+          "p99": 129,
+          "max": 461,
+          "pct_validado": 0
+        },
+        {
+          "clave": "504",
+          "nombre": "Los Maitenes",
+          "n": 17218,
+          "media": 27.718,
+          "p50": 25,
+          "p95": 55,
+          "p99": 76.83,
+          "max": 263,
+          "pct_validado": 0
+        },
+        {
+          "clave": "506",
+          "nombre": "Sur",
+          "n": 17313,
+          "media": 28.272,
+          "p50": 24,
+          "p95": 55,
+          "p99": 109.76,
+          "max": 992,
+          "pct_validado": 0
+        },
+        {
+          "clave": "507",
+          "nombre": "Valle Alegre",
+          "n": 16263,
+          "media": 25.858,
+          "p50": 24,
+          "p95": 50,
+          "p99": 68,
+          "max": 221,
+          "pct_validado": 0
+        },
+        {
+          "clave": "539",
+          "nombre": "Centro Quintero",
+          "n": 17475,
+          "media": 38.249,
+          "p50": 35,
+          "p95": 71,
+          "p99": 96,
+          "max": 223,
+          "pct_validado": 0
+        },
+        {
+          "clave": "540",
+          "nombre": "Quintero",
+          "n": 17410,
+          "media": 34.218,
+          "p50": 31,
+          "p95": 66,
+          "p99": 93,
+          "max": 251,
+          "pct_validado": 0
+        },
+        {
+          "clave": "547",
+          "nombre": "Loncura",
+          "n": 16459,
+          "media": 34.201,
+          "p50": 30,
+          "p95": 71,
+          "p99": 113,
+          "max": 773,
+          "pct_validado": 0
+        },
+        {
+          "clave": "548",
+          "nombre": "Ventanas",
+          "n": 17229,
+          "media": 43.833,
+          "p50": 40,
+          "p95": 88,
+          "p99": 123,
+          "max": 396,
+          "pct_validado": 0
+        }
+      ],
+      "horas_analizadas": 17535,
+      "minimo_estaciones_por_hora": 5,
+      "cv_espacial": {
+        "p25": 0.287,
+        "mediana": 0.381,
+        "p75": 0.498
+      },
+      "razon_max_min": {
+        "mediana": 3.143,
+        "p90": 8.5
+      },
+      "correlacion_pares": {
+        "n_pares": 28,
+        "pearson_mediana": 0.413,
+        "pearson_min": 0.224,
+        "pearson_max": 0.59
+      },
+      "longitud_correlacion_km": 7.197,
+      "episodios": {
+        "umbral_max_red": 187,
+        "n": 178,
+        "estaciones_sobre_p95_mediana": 2,
+        "pct_episodios_una_estacion": 38.764,
+        "total_estaciones": 8
+      }
+    }
+  },
+  "cono_sotavento": {
+    "semiangulo_grados": 30,
+    "centro_complejo": [
+      -71.48203,
+      -32.75012
+    ],
+    "estaciones": [
+      {
+        "estacion": "La Greda",
+        "distancia_km": 0.764,
+        "rumbo_desde_complejo": 73.41,
+        "horas_sotavento": 4595,
+        "horas_resto": 11755,
+        "media_sotavento": 3.103,
+        "media_resto": 2.855,
+        "razon_medias": 1.087,
+        "p95_sotavento": 4.86,
+        "p95_resto": 4.57
+      },
+      {
+        "estacion": "Ventanas",
+        "distancia_km": 0.929,
+        "rumbo_desde_complejo": 6.632,
+        "horas_sotavento": 2728,
+        "horas_resto": 13520,
+        "media_sotavento": 2.844,
+        "media_resto": 2.832,
+        "razon_medias": 1.004,
+        "p95_sotavento": 4.14,
+        "p95_resto": 4.05
+      },
+      {
+        "estacion": "Los Maitenes",
+        "distancia_km": 3.01,
+        "rumbo_desde_complejo": 121.206,
+        "horas_sotavento": 1677,
+        "horas_resto": 14618,
+        "media_sotavento": 4.805,
+        "media_resto": 4.096,
+        "razon_medias": 1.173,
+        "p95_sotavento": 9.158,
+        "p95_resto": 5.93
+      },
+      {
+        "estacion": "Loncura",
+        "distancia_km": 5.158,
+        "rumbo_desde_complejo": 194.771,
+        "horas_sotavento": 3041,
+        "horas_resto": 12764,
+        "media_sotavento": 0.916,
+        "media_resto": 0.876,
+        "razon_medias": 1.046,
+        "p95_sotavento": 2.02,
+        "p95_resto": 1.9
+      },
+      {
+        "estacion": "Quintero",
+        "distancia_km": 5.569,
+        "rumbo_desde_complejo": 243.419,
+        "horas_sotavento": 1883,
+        "horas_resto": 14498,
+        "media_sotavento": 2.625,
+        "media_resto": 2.634,
+        "razon_medias": 0.997,
+        "p95_sotavento": 5.267,
+        "p95_resto": 5.19
+      },
+      {
+        "estacion": "Sur",
+        "distancia_km": 5.71,
+        "rumbo_desde_complejo": 181.942,
+        "horas_sotavento": 2985,
+        "horas_resto": 13413,
+        "media_sotavento": 3.95,
+        "media_resto": 3.825,
+        "razon_medias": 1.033,
+        "p95_sotavento": 6.38,
+        "p95_resto": 5.47
+      },
+      {
+        "estacion": "Centro Quintero",
+        "distancia_km": 6.294,
+        "rumbo_desde_complejo": 228.277,
+        "horas_sotavento": 2271,
+        "horas_resto": 14102,
+        "media_sotavento": 3.265,
+        "media_resto": 3.324,
+        "razon_medias": 0.982,
+        "p95_sotavento": 7.155,
+        "p95_resto": 7.24
+      },
+      {
+        "estacion": "Valle Alegre",
+        "distancia_km": 7.683,
+        "rumbo_desde_complejo": 146.18,
+        "horas_sotavento": 2025,
+        "horas_resto": 14372,
+        "media_sotavento": 3.54,
+        "media_resto": 3.233,
+        "razon_medias": 1.095,
+        "p95_sotavento": 6.014,
+        "p95_resto": 5.23
+      },
+      {
+        "estacion": "Puchuncaví",
+        "distancia_km": 7.752,
+        "rumbo_desde_complejo": 63.364,
+        "horas_sotavento": 5578,
+        "horas_resto": 10793,
+        "media_sotavento": 5.526,
+        "media_resto": 4.624,
+        "razon_medias": 1.195,
+        "p95_sotavento": 9.741,
+        "p95_resto": 6.494
+      }
+    ],
+    "razon_mediana": 1.046,
+    "estaciones_con_razon_mayor_1": 7
+  },
+  "capa_limite": {
+    "horas_con_hmix": 13179,
+    "hmix_m": {
+      "p10": 30,
+      "p25": 70,
+      "mediana": 180,
+      "p75": 330,
+      "p90": 465
+    },
+    "pct_hmix_bajo_chimenea_mas_baja": 25.73,
+    "pct_hmix_bajo_chimenea_mas_alta": 41.665,
+    "pct_zmision_limitada_por_hmix": 44.047,
+    "clases_pasquill_pct": {
+      "A": 0.258,
+      "B": 26.808,
+      "C": 20.548,
+      "D": 9.788,
+      "E": 22.111,
+      "F": 20.487
+    },
+    "alturas_chimeneas_m": [
+      140,
+      120,
+      115,
+      110,
+      75
+    ],
+    "viento_tipico": {
+      "dir_desde": 225,
+      "frecuencia_pct": 20.776,
+      "u10_mediana": 4.05,
+      "hmix_mediana": 245,
+      "clase_modal": "C",
+      "rosa_pct": [
+        {
+          "dir": 0,
+          "pct": 7.106
+        },
+        {
+          "dir": 22.5,
+          "pct": 6.79
+        },
+        {
+          "dir": 45,
+          "pct": 5.435
+        },
+        {
+          "dir": 67.5,
+          "pct": 3.115
+        },
+        {
+          "dir": 90,
+          "pct": 3.74
+        },
+        {
+          "dir": 112.5,
+          "pct": 4.194
+        },
+        {
+          "dir": 135,
+          "pct": 4.056
+        },
+        {
+          "dir": 157.5,
+          "pct": 3.399
+        },
+        {
+          "dir": 180,
+          "pct": 5.216
+        },
+        {
+          "dir": 202.5,
+          "pct": 8.615
+        },
+        {
+          "dir": 225,
+          "pct": 20.776
+        },
+        {
+          "dir": 247.5,
+          "pct": 10.846
+        },
+        {
+          "dir": 270,
+          "pct": 4.908
+        },
+        {
+          "dir": 292.5,
+          "pct": 3.367
+        },
+        {
+          "dir": 315,
+          "pct": 3.659
+        },
+        {
+          "dir": 337.5,
+          "pct": 4.778
+        }
+      ]
+    }
+  },
+  "vertical": [
+    {
+      "destino": "Campiche",
+      "horas": 12327,
+      "C_media_z3": 3.600068818077199e-7,
+      "C_media_z30": 3.682042719506489e-7,
+      "C_media_z60": 4.077711368277227e-7,
+      "C_media_z90": 4.952618436692802e-7,
+      "C_media_z120": 5.615054576156843e-7,
+      "razon_z3_suelo": 1,
+      "razon_z30_suelo": 1.023,
+      "razon_z60_suelo": 1.133,
+      "razon_z90_suelo": 1.376,
+      "razon_z120_suelo": 1.56,
+      "pct_horas_con_pluma": 37.901,
+      "pct_horas_altura_mayor_2x_suelo": 6.125,
+      "pct_horas_pluma_solo_en_altura": 4.072
+    },
+    {
+      "destino": "La Greda",
+      "horas": 12327,
+      "C_media_z3": 9.459268297046706e-7,
+      "C_media_z30": 0.0000010330142878869455,
+      "C_media_z60": 0.0000013170536617341065,
+      "C_media_z90": 0.0000017748319012007012,
+      "C_media_z120": 0.000002675067251383833,
+      "razon_z3_suelo": 1,
+      "razon_z30_suelo": 1.092,
+      "razon_z60_suelo": 1.392,
+      "razon_z90_suelo": 1.876,
+      "razon_z120_suelo": 2.828,
+      "pct_horas_con_pluma": 38.371,
+      "pct_horas_altura_mayor_2x_suelo": 22.065,
+      "pct_horas_pluma_solo_en_altura": 7.333
+    },
+    {
+      "destino": "Puchuncaví",
+      "horas": 12327,
+      "C_media_z3": 1.631163740835146e-7,
+      "C_media_z30": 1.6731689982229365e-7,
+      "C_media_z60": 1.85002094926502e-7,
+      "C_media_z90": 2.0974846669768156e-7,
+      "C_media_z120": 2.1225175008669452e-7,
+      "razon_z3_suelo": 1,
+      "razon_z30_suelo": 1.026,
+      "razon_z60_suelo": 1.134,
+      "razon_z90_suelo": 1.286,
+      "razon_z120_suelo": 1.301,
+      "pct_horas_con_pluma": 33.609,
+      "pct_horas_altura_mayor_2x_suelo": 4.381,
+      "pct_horas_pluma_solo_en_altura": 2.434
+    },
+    {
+      "destino": "Sur",
+      "horas": 12327,
+      "C_media_z3": 2.2739859776528165e-7,
+      "C_media_z30": 2.444437256001169e-7,
+      "C_media_z60": 3.327598539969279e-7,
+      "C_media_z90": 3.4904199490842747e-7,
+      "C_media_z120": 2.854483491790439e-7,
+      "razon_z3_suelo": 1,
+      "razon_z30_suelo": 1.075,
+      "razon_z60_suelo": 1.463,
+      "razon_z90_suelo": 1.535,
+      "razon_z120_suelo": 1.255,
+      "pct_horas_con_pluma": 13.977,
+      "pct_horas_altura_mayor_2x_suelo": 2.361,
+      "pct_horas_pluma_solo_en_altura": 1.412
+    },
+    {
+      "destino": "Centro Quintero",
+      "horas": 12327,
+      "C_media_z3": 3.956327997377067e-8,
+      "C_media_z30": 1.025393860493981e-7,
+      "C_media_z60": 1.8318918542471666e-7,
+      "C_media_z90": 2.3331707172573186e-7,
+      "C_media_z120": 2.2323631209804292e-7,
+      "razon_z3_suelo": 1,
+      "razon_z30_suelo": 2.592,
+      "razon_z60_suelo": 4.63,
+      "razon_z90_suelo": 5.897,
+      "razon_z120_suelo": 5.643,
+      "pct_horas_con_pluma": 9.792,
+      "pct_horas_altura_mayor_2x_suelo": 7.504,
+      "pct_horas_pluma_solo_en_altura": 6.685
+    },
+    {
+      "destino": "Quintero",
+      "horas": 12327,
+      "C_media_z3": 2.773400329926471e-8,
+      "C_media_z30": 8.087739837833405e-8,
+      "C_media_z60": 1.5447621975440514e-7,
+      "C_media_z90": 2.0402821837121518e-7,
+      "C_media_z120": 1.9632944332907982e-7,
+      "razon_z3_suelo": 1,
+      "razon_z30_suelo": 2.916,
+      "razon_z60_suelo": 5.57,
+      "razon_z90_suelo": 7.357,
+      "razon_z120_suelo": 7.079,
+      "pct_horas_con_pluma": 9.029,
+      "pct_horas_altura_mayor_2x_suelo": 7.488,
+      "pct_horas_pluma_solo_en_altura": 6.725
+    },
+    {
+      "destino": "Loncura",
+      "horas": 12327,
+      "C_media_z3": 1.3230346839199557e-7,
+      "C_media_z30": 2.059723242410914e-7,
+      "C_media_z60": 5.934153374260898e-7,
+      "C_media_z90": 6.289483954038717e-7,
+      "C_media_z120": 3.5868017281246164e-7,
+      "razon_z3_suelo": 1,
+      "razon_z30_suelo": 1.557,
+      "razon_z60_suelo": 4.485,
+      "razon_z90_suelo": 4.754,
+      "razon_z120_suelo": 2.711,
+      "pct_horas_con_pluma": 16.403,
+      "pct_horas_altura_mayor_2x_suelo": 8.721,
+      "pct_horas_pluma_solo_en_altura": 6.498
+    },
+    {
+      "destino": "Ventanas",
+      "horas": 12327,
+      "C_media_z3": 2.1328772451626174e-7,
+      "C_media_z30": 2.38174454449641e-7,
+      "C_media_z60": 3.609629346409636e-7,
+      "C_media_z90": 8.738301447444258e-7,
+      "C_media_z120": 0.0000019314381594422133,
+      "razon_z3_suelo": 1,
+      "razon_z30_suelo": 1.117,
+      "razon_z60_suelo": 1.692,
+      "razon_z90_suelo": 4.097,
+      "razon_z120_suelo": 9.056,
+      "pct_horas_con_pluma": 11.179,
+      "pct_horas_altura_mayor_2x_suelo": 9.118,
+      "pct_horas_pluma_solo_en_altura": 4.226
+    }
+  ],
+  "validacion_pluma": [
+    {
+      "estacion": "La Greda",
+      "n": 12158,
+      "spearman": 0.17,
+      "media_obs_con_impacto_modelado": 3.293,
+      "media_obs_sin_impacto_modelado": 3.028,
+      "horas_con_impacto_modelado": 3731
+    },
+    {
+      "estacion": "Los Maitenes",
+      "n": 12156,
+      "spearman": 0.055,
+      "media_obs_con_impacto_modelado": 4.331,
+      "media_obs_sin_impacto_modelado": 4.113,
+      "horas_con_impacto_modelado": 4380
+    },
+    {
+      "estacion": "Puchuncaví",
+      "n": 12188,
+      "spearman": 0.273,
+      "media_obs_con_impacto_modelado": 5.724,
+      "media_obs_sin_impacto_modelado": 4.681,
+      "horas_con_impacto_modelado": 3810
+    },
+    {
+      "estacion": "Sur",
+      "n": 12165,
+      "spearman": 0.013,
+      "media_obs_con_impacto_modelado": 4.096,
+      "media_obs_sin_impacto_modelado": 3.975,
+      "horas_con_impacto_modelado": 1514
+    },
+    {
+      "estacion": "Valle Alegre",
+      "n": 12169,
+      "spearman": 0.125,
+      "media_obs_con_impacto_modelado": 3.806,
+      "media_obs_sin_impacto_modelado": 3.345,
+      "horas_con_impacto_modelado": 1407
+    },
+    {
+      "estacion": "Centro Quintero",
+      "n": 12157,
+      "spearman": -0.016,
+      "media_obs_con_impacto_modelado": 3.711,
+      "media_obs_sin_impacto_modelado": 3.487,
+      "horas_con_impacto_modelado": 378
+    },
+    {
+      "estacion": "Quintero",
+      "n": 12163,
+      "spearman": 0.02,
+      "media_obs_con_impacto_modelado": 3.08,
+      "media_obs_sin_impacto_modelado": 2.792,
+      "horas_con_impacto_modelado": 279
+    },
+    {
+      "estacion": "Loncura",
+      "n": 11868,
+      "spearman": 0.007,
+      "media_obs_con_impacto_modelado": 0.994,
+      "media_obs_sin_impacto_modelado": 0.922,
+      "horas_con_impacto_modelado": 1164
+    },
+    {
+      "estacion": "Ventanas",
+      "n": 12027,
+      "spearman": -0.046,
+      "media_obs_con_impacto_modelado": 2.923,
+      "media_obs_sin_impacto_modelado": 2.959,
+      "horas_con_impacto_modelado": 834
+    }
+  ]
+}

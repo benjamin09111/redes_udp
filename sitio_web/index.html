@@ -6,7 +6,7 @@
   <title>Ruteo Resiliente UAV · Quintero – Ventanas – Puchuncaví</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="estilo.css">
+  <link rel="stylesheet" href="estilo.css?v=fase-e6">
 </head>
 <body>
   <header>
@@ -79,12 +79,10 @@
           <select id="select-destino"></select>
         </div>
         <div class="control-group">
-          <label for="select-algoritmo">Algoritmo de Ruteo:</label>
-          <select id="select-algoritmo">
-            <option value="comparativo" selected>Comparación Dual (Dijkstra vs. Propuesto Akgün)</option>
-            <option value="dijkstra">Línea Base: Dijkstra k=2 (Longitud km pura)</option>
-            <option value="resiliente">Propuesto: Akgün k=2 + Buffers 200m (Multi-criterio W)</option>
-          </select>
+          <label>Técnicas de ruteo:</label>
+          <div class="checkbox-list" id="lista-tecnicas">
+            <!-- Inyectado por mision.js -->
+          </div>
         </div>
         <button id="btn-ejecutar-mision" type="button" class="btn-primary mt-2">
           <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
@@ -101,50 +99,75 @@
       </section>
 
       
-      <!-- 1.1 Restricciones Blandas de Ruteo Resiliente (Vector w) -->
+      <!-- 1.1 Escenario de amenazas que alimenta el costo W(e) -->
       <section class="card card-accordion" id="card-restricciones-blandas">
         <button type="button" class="accordion-header" id="btn-accordion-w" aria-expanded="true">
           <div style="display:flex; align-items:center; gap:6px;">
-            <h2>Restricciones Blandas (w)</h2>
-            <span class="badge-tag-sm" id="badge-w-count">5 activas</span>
+            <h2>Escenario y preferencias</h2>
+            <span class="badge-tag-sm" id="badge-w-count">—</span>
           </div>
           <span class="accordion-arrow" id="arrow-accordion-w">
             <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
           </span>
         </button>
         <div class="accordion-body" id="body-accordion-w">
-          <p class="text-caption mb-2">Penalizaciones dinámicas del costo territorial compuesto $W(e) = L(e) + \beta \sum w_f \lambda_f L(e)$:</p>
-          <div class="checkbox-list">
-            <label class="check-item">
-              <input type="checkbox" id="check-w-incendio" checked data-w="incendio">
-              <span>Evitar Incendios Activos (w₁ · λ=5,0)</span>
-              <span class="help-btn" tabindex="0" role="tooltip" data-tooltip="Focos de calor y humo denso NASA FIRMS. Penalización máxima por pérdida de visibilidad y turbulencia térmica.">?</span>
-            </label>
-            <label class="check-item">
-              <input type="checkbox" id="check-w-poblacion" checked data-w="poblacion">
-              <span>Evitar Manzanas Densas (w₂ · λ=0,08)</span>
-              <span class="help-btn" tabindex="0" role="tooltip" data-tooltip="Bloques censales INE con densidad >2500 hab/km². Mitiga el Ground Risk Class (GRC) bajo metodología SORA y norma DAN 151.">?</span>
-            </label>
-            <label class="check-item">
-              <input type="checkbox" id="check-w-telecom" checked data-w="telecom">
-              <span>Evitar Sombra Telecom C2 (w₃ · λ=0,03)</span>
-              <span class="help-btn" tabindex="0" role="tooltip" data-tooltip="Tramos fuera del radio de 3 km de antenas celulares 4G/LTE. Reduce la probabilidad de pérdida de enlace de mando y telemetría.">?</span>
-            </label>
-            <label class="check-item">
-              <input type="checkbox" id="check-w-viento" checked data-w="viento">
-              <span>Evitar Viento Desfavorable (w₄ · λ=0,04)</span>
-              <span class="help-btn" tabindex="0" role="tooltip" data-tooltip="Tramos con componente de viento en contra que incrementan el gasto de batería del multirrotor.">?</span>
-            </label>
-            <label class="check-item">
-              <input type="checkbox" id="check-w-lluvia" checked data-w="lluvia">
-              <span>Evitar Precipitación Activa (w₅ · λ=0,03)</span>
-              <span class="help-btn" tabindex="0" role="tooltip" data-tooltip="Lluvia que genera lavado húmedo de contaminantes atmosféricos (scavenging) alterando la representatividad química.">?</span>
-            </label>
+          <div class="control-group">
+            <label for="select-escenario">Escenario:</label>
+            <select id="select-escenario">
+              <option value="contingencia" selected>Contingencia: incendio en el istmo (demo)</option>
+              <option value="nominal">Nominal: sólo capas estáticas</option>
+              <option value="observado">Observado: datos de las APIs</option>
+            </select>
           </div>
-          <button type="button" id="btn-reset-w" class="btn-subtle btn-block mt-2" title="Restablecer todos los pesos a 1 (estado nominal)">
-            <svg class="ui-icon ui-icon-xs" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
-            <span>Restablecer por defecto (w = [1,1,1,1,1])</span>
-          </button>
+          <p class="text-caption mb-2" id="escenario-descripcion"></p>
+          <div class="met-controles">
+            <label class="fallas-campo" title="Meteorología usada por el modelo de pluma (ejes Z y X)">Meteorología
+              <select id="select-met">
+                <option value="tipica" selected>Típica (ERA5 2024–2025)</option>
+                <option value="observada">Observada (última descarga)</option>
+                <option value="personalizada">Personalizada</option>
+              </select>
+            </label>
+            <label class="fallas-campo" title="Dirección desde la que sopla el viento (°)">Viento desde (°) <input type="number" id="input-met-dir" min="0" max="359" step="1"></label>
+            <label class="fallas-campo" title="Velocidad del viento a 10 m">u<sub>10</sub> (m/s) <input type="number" id="input-met-u" min="0.5" max="25" step="0.1"></label>
+            <label class="fallas-campo" title="Clase de estabilidad atmosférica de Pasquill: A muy inestable … F muy estable">Estabilidad
+              <select id="select-clase-pasquill">
+                <option value="A">A · muy inestable</option>
+                <option value="B">B · inestable</option>
+                <option value="C">C · lig. inestable</option>
+                <option value="D" selected>D · neutra</option>
+                <option value="E">E · lig. estable</option>
+                <option value="F">F · estable</option>
+              </select>
+            </label>
+            <label class="fallas-campo" title="Altura de la capa de mezcla (tope de la inversión térmica). Define la cota de vuelo z = min(120, 0,8·h_mix).">h<sub>mix</sub> (m) <input type="number" id="input-hmix" min="20" max="3000" step="10"></label>
+          </div>
+          <div class="preferencias-usuario">
+            <div class="grafico-titulo">Preferencias del usuario</div>
+            <div class="met-controles">
+              <label class="fallas-campo" title="Alcance máximo de ida del UAV. Rutas más largas son infactibles (restricción de autonomía).">L<sub>max</sub> (km) <input type="number" id="input-lmax" min="1" max="30" step="0.1"></label>
+              <label class="fallas-campo" title="Aversión al riesgo: metros de desvío que se aceptan por cada unidad de exposición λ·km. β = 0 equivale a Dijkstra por distancia.">β (m) <input type="number" id="input-beta" min="0" max="1000000" step="1000"></label>
+              <button type="button" id="btn-reset-preferencias" class="btn-subtle">Valores por defecto</button>
+            </div>
+            <p class="text-caption" id="texto-defaults"></p>
+          </div>
+          <p class="text-caption mb-2">Factores que entran en λ(e) y en las restricciones duras (desmarcar = el usuario acepta ese riesgo):</p>
+          <div class="checkbox-list" id="lista-factores">
+            <!-- Inyectado por mision.js -->
+          </div>
+          <label class="check-item mt-2">
+            <input type="checkbox" id="check-ver-pluma">
+            <span>Mostrar pluma modelada a la cota de vuelo</span>
+          </label>
+          <label class="check-item">
+            <input type="checkbox" id="check-ver-pfalla">
+            <span>Colorear aristas por P<sub>falla</sub>(e)</span>
+          </label>
+          <label class="check-item">
+            <input type="checkbox" id="check-ver-bloqueos" checked>
+            <span>Mostrar zonas y aristas bloqueadas</span>
+          </label>
+          <div class="text-caption mt-2" id="resumen-escenario"></div>
         </div>
       </section>
 
@@ -201,7 +224,7 @@
       <!-- 3. Capas de Amenazas (Acordeón) -->
       <section class="card card-accordion" id="card-amenazas">
         <button type="button" class="accordion-header" id="btn-accordion-amenazas" aria-expanded="true">
-          <h2>Condiciones operacionales <small>(sólo visual)</small></h2>
+          <h2>Capas de amenazas <small>(mapa)</small></h2>
           <span class="accordion-arrow" id="arrow-accordion-amenazas">
             <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
           </span>
@@ -211,22 +234,27 @@
             <label class="check-item">
               <input type="checkbox" id="check-layer-incendios">
               <span>Incendios activos (NASA FIRMS)</span>
-              <span class="help-btn" tabindex="0" role="tooltip" data-tooltip="Capa informativa de focos térmicos NASA FIRMS (VIIRS / MODIS). Muestra potencia radiativa y contexto de fuego; por ahora no bloquea ni cambia la ruta.">?</span>
+              <span class="help-btn" tabindex="0" role="tooltip" data-tooltip="Focos térmicos NASA FIRMS (VIIRS 375 m). En el ruteo: restricción dura dentro del foco y λ_incendio en su zona. El foco de contingencia simulado se activa en Escenario de Amenazas.">?</span>
             </label>
             <label class="check-item">
               <input type="checkbox" id="check-layer-notam">
               <span>Restricciones NOTAM (DGAC/AIS)</span>
-              <span class="help-btn" tabindex="0" role="tooltip" data-tooltip="Capa visual de avisos aeronáuticos oficiales DGAC/AIS. Una publicación debe validarse por un operador; por ahora no bloquea ni cambia la ruta automáticamente.">?</span>
+              <span class="help-btn" tabindex="0" role="tooltip" data-tooltip="Avisos aeronáuticos DGAC/AIS. Sólo referencia visual: un NOTAM debe validarlo un operador, por eso no entra automáticamente al ruteo.">?</span>
             </label>
             <label class="check-item">
               <input type="checkbox" id="check-layer-viento">
               <span>Viento y ráfagas (Open-Meteo)</span>
-              <span class="help-btn" tabindex="0" role="tooltip" data-tooltip="Pronóstico meteorológico en grilla 4×4 sobre la bahía. Es contexto visual: aún no cambia velocidad, consumo ni la ruta calculada.">?</span>
+              <span class="help-btn" tabindex="0" role="tooltip" data-tooltip="Grilla 4×4 Open-Meteo. En el ruteo: ráfaga sobre 12 m/s bloquea la arista; viento en contra ≥ 5 m/s agrega λ_viento en ese sentido.">?</span>
             </label>
             <label class="check-item">
               <input type="checkbox" id="check-layer-lluvia">
-              <span>Niebla costera y visibilidad (Open-Meteo)</span>
-              <span class="help-btn" tabindex="0" role="tooltip" data-tooltip="Monitoreo horario de visibilidad y humedad en grilla 4×4. Es contexto visual para el operador; no bloquea ni modifica la ruta en esta versión.">?</span>
+              <span>Niebla y humedad (Open-Meteo)</span>
+              <span class="help-btn" tabindex="0" role="tooltip" data-tooltip="Grilla 4×4 Open-Meteo. En el ruteo: visibilidad bajo 1000 m bloquea la arista (VLOS, DAN 151); humedad relativa sobre 85 % agrega λ_humedad (sesgo del sensor óptico).">?</span>
+            </label>
+            <label class="check-item">
+              <input type="checkbox" id="check-layer-precipitacion">
+              <span>Lluvia (MET Norway)</span>
+              <span class="help-btn" tabindex="0" role="tooltip" data-tooltip="Pronóstico de precipitación en grilla 4×4. En el ruteo: sobre 0,1 mm/h la arista queda en NO-GO (lavado húmedo de contaminantes); bajo ese umbral agrega λ_lluvia.">?</span>
             </label>
           </div>
         </div>
@@ -245,12 +273,12 @@
         <div class="hud-sep"></div>
         <div class="hud-item">
           <span class="hud-label">Altitud Misión:</span>
-          <span class="hud-value" id="hud-altitud">100 m AGL <small>(Fija)</small></span>
+          <span class="hud-value" id="hud-altitud">—</span>
         </div>
         <div class="hud-sep"></div>
         <div class="hud-item">
           <span class="hud-label">Velocidad:</span>
-          <span class="hud-value" id="hud-velocidad">15 m/s <small>(Crucero)</small></span>
+          <span class="hud-value" id="hud-velocidad">—</span>
         </div>
         <div class="hud-sep"></div>
         <div class="hud-item hud-battery-group">
@@ -308,31 +336,9 @@
             <div class="modal-inadmisible-icon">
               <svg class="ui-icon ui-icon-md" viewBox="0 0 24 24" style="color:#dc2626;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
             </div>
-            <h3>Misión Rechazada: Inadmisibilidad Energética</h3>
+            <h3>Misión rechazada: destino fuera de alcance</h3>
           </div>
-          <div class="modal-inadmisible-body">
-            <p>El destino <strong>Puchuncaví Centro</strong> requiere una trayectoria de ida de <strong>14,41 km</strong>, superando el alcance máximo operacional seguro del UAV (<strong>L<sub>max</sub> = 10,5 km</strong> con reserva del 20%).</p>
-            <div class="inadmisible-stats-grid">
-              <div class="inadmisible-stat-item">
-                <span>Distancia de ida:</span>
-                <strong class="text-danger">14,41 km</strong>
-              </div>
-              <div class="inadmisible-stat-item">
-                <span>Límite máximo seguro:</span>
-                <strong class="text-good">10,50 km</strong>
-              </div>
-              <div class="inadmisible-stat-item">
-                <span>Tiempo ida/vuelta est.:</span>
-                <strong class="text-danger">52,8 min</strong>
-              </div>
-              <div class="inadmisible-stat-item">
-                <span>Autonomía útil total:</span>
-                <strong class="text-good">44,0 min</strong>
-              </div>
-            </div>
-            <p class="inadmisible-note">
-              <em>* Cumplimiento estricto del caso de Control Negativo (Roadmap Fase 3 y Paper §6) para garantizar el retorno seguro (RTH) a la Base Aérea SCER sin agotamiento de batería.</em>
-            </p>
+          <div class="modal-inadmisible-body" id="modal-inadmisible-contenido">
           </div>
           <div class="modal-inadmisible-footer">
             <button type="button" id="btn-cerrar-modal-inadmisible" class="btn-primary">
@@ -397,23 +403,23 @@
             </div>
             <div class="ventana-metrica-card">
               <span class="metrica-card-lbl">Altitud de Crucero</span>
-              <strong class="metrica-card-val text-primary" id="ventana-dron-altitud">100 m AGL (objetivo)</strong>
+              <strong class="metrica-card-val text-primary" id="ventana-dron-altitud">—</strong>
             </div>
             <div class="ventana-metrica-card">
-              <span class="metrica-card-lbl">Velocidad de Crucero</span>
-              <strong class="metrica-card-val text-primary">10 m/s · 36 km/h</strong>
+              <span class="metrica-card-lbl">Resiliencia R(P)</span>
+              <strong class="metrica-card-val text-primary" id="res-resiliencia">—</strong>
             </div>
           </div>
 
           <!-- Evaluación de Operabilidad, Batería y Legalidad DAN 151 -->
           <div class="ventana-evaluacion-box">
             <div class="ventana-eval-fila">
-              <span class="eval-fila-lbl">Autonomía útil (35 min):</span>
+              <span class="eval-fila-lbl" id="lbl-autonomia">Autonomía útil:</span>
               <span class="eval-fila-val" id="res-bateria">—</span>
             </div>
             <div class="ventana-eval-fila">
               <span class="eval-fila-lbl">Alcance operacional:</span>
-              <span class="eval-fila-val" id="res-alcance" title="Máximo de 21 km ida y vuelta a 10 m/s dentro de la autonomía útil.">—</span>
+              <span class="eval-fila-val" id="res-alcance">—</span>
             </div>
             <div class="ventana-eval-fila" id="fila-regimen-legal">
               <span class="eval-fila-lbl">Régimen Legal (DAN 151):</span>
@@ -428,72 +434,76 @@
             </div>
             <div class="alerta-bvlos-texto">
               <strong style="color:#b91c1c; display:block; margin-bottom:2px;">Vuelo BVLOS — Más Allá de la Línea de Vista (Norma DAN 151 DGAC)</strong>
-              <span id="alerta-bvlos-desc" style="color:#7f1d1d;">Esta ruta supera el límite legal visual de 500 m. En Chile, <strong>requiere Autorización Especial de la DGAC</strong> con análisis de riesgo SORA aprobado y enlace C2 redundante.</span>
+              <span id="alerta-bvlos-desc" style="color:#7f1d1d;"></span>
             </div>
           </div>
 
           
-          <!-- EVALUACIÓN DE RESILIENCIA COMPARATIVA (PAUTA ITEM 11.2 - MASTER ROADMAP) -->
+          <!-- COMPARACIÓN DE TÉCNICAS (calculada en vivo por mision.js) -->
           <div class="ventana-comparativa-box" id="bloque-resiliencia-comparativa">
             <div class="comparativa-header">
-              <span class="comparativa-title">Evaluación de Resiliencia Dual (k=2)</span>
-              <span class="badge-tag-sm badge-success" id="badge-comparativa-tipo">Akgün vs. Dijkstra</span>
+              <span class="comparativa-title">Comparación de técnicas</span>
+              <span class="badge-tag-sm badge-success" id="badge-comparativa-tipo">—</span>
             </div>
-            
             <div class="comparativa-tabla-wrapper">
               <table class="tabla-comparativa-resiliencia">
                 <thead>
                   <tr>
-                    <th>Métrica Operacional</th>
-                    <th class="th-dijkstra">Línea Base (Dijkstra)</th>
-                    <th class="th-propuesto">Propuesto (Akgün 200m)</th>
+                    <th>Técnica</th>
+                    <th>L (km)</th>
+                    <th title="Resiliencia analítica: probabilidad de completar la misión">R(P)</th>
+                    <th>Estado</th>
+                    <th title="Proporción de escenarios Monte Carlo en que la técnica completa la misión">Éxito MC</th>
+                    <th>ms</th>
                   </tr>
                 </thead>
-                <tbody>
-                  <tr>
-                    <td>Longitud Primaria (P₁)</td>
-                    <td id="comp-dijk-p1">—</td>
-                    <td id="comp-prop-p1" class="font-bold text-primary">—</td>
-                  </tr>
-                  <tr>
-                    <td>Longitud Secundaria (P₂)</td>
-                    <td id="comp-dijk-p2">—</td>
-                    <td id="comp-prop-p2">—</td>
-                  </tr>
-                  <tr>
-                    <td>Exposición Zona Densa (>2500 hab/km²)</td>
-                    <td id="comp-dijk-urbano" class="text-danger">—</td>
-                    <td id="comp-prop-urbano" class="text-good">—</td>
-                  </tr>
-                  <tr>
-                    <td>Sombra Cobertura C2 (sin señal)</td>
-                    <td id="comp-dijk-c2" class="text-danger">—</td>
-                    <td id="comp-prop-c2" class="text-good">—</td>
-                  </tr>
-                  <tr>
-                    <td>Disimilitud Espacial Buffers (D<sub>buf</sub>)</td>
-                    <td id="comp-dijk-dbuf">—</td>
-                    <td id="comp-prop-dbuf" class="font-bold text-good">—</td>
-                  </tr>
-                  <tr class="tr-resiliencia-highlight">
-                    <td><strong>Confiabilidad de Conjunto R(P₁, P₂)</strong></td>
-                    <td id="comp-dijk-r" class="font-bold text-danger">—</td>
-                    <td id="comp-prop-r" class="font-bold text-good">—</td>
-                  </tr>
-                </tbody>
+                <tbody id="tabla-tecnicas-body"></tbody>
               </table>
             </div>
-
-            <!-- BADGE DIFERENCIAL DE RESILIENCIA (DELTA R) -->
             <div class="delta-resiliencia-banner" id="banner-delta-r">
               <div class="delta-r-label">
-                <strong>Diferencial de Resiliencia:</strong>
-                <small>ΔR = R(Propuesto) − R(Dijkstra)</small>
+                <strong>Diferencial de resiliencia</strong>
+                <small>ΔR = R(T4: par propuesto) − R(T1: par Dijkstra por distancia)</small>
               </div>
-              <div class="delta-r-badge" id="val-delta-r">
-                +0.00
+              <div class="delta-r-badge" id="val-delta-r">—</div>
+            </div>
+            <div class="text-caption mt-2" id="nota-tecnicas"></div>
+          </div>
+
+          <!-- SIMULACIÓN DE FALLAS (mision.js + motor.js) -->
+          <div class="ventana-comparativa-box" id="bloque-fallas">
+            <div class="comparativa-header">
+              <span class="comparativa-title">Simulación de fallas</span>
+              <span class="badge-tag-sm" id="badge-fallas">u ∈ [0, 100) por arista</span>
+            </div>
+            <p class="text-caption">Cada arista falla si un número aleatorio u ∈ [0, 100) es menor que 100·P<sub>falla</sub>(e). Las aristas bloqueadas fallan siempre. T4 conmuta a P₂ en el nodo de divergencia si P₁ cae y P₂ está intacta.</p>
+            <div class="fallas-controles">
+              <button type="button" id="btn-sortear-fallas" class="btn-subtle">Sortear un escenario</button>
+              <button type="button" id="btn-monte-carlo" class="btn-subtle">Monte Carlo</button>
+              <label class="fallas-campo">N <input type="number" id="input-mc-n" value="10000" min="100" max="200000" step="100"></label>
+              <label class="fallas-campo">Semilla <input type="number" id="input-mc-semilla" value="2026" min="0" step="1"></label>
+            </div>
+            <div class="text-caption mt-2" id="resultado-fallas"></div>
+          </div>
+
+          <!-- MUESTREO ATMOSFÉRICO: EJES Z Y X (mision.js + modelo de pluma de motor.js) -->
+          <div class="ventana-comparativa-box" id="bloque-atmosfera">
+            <div class="comparativa-header">
+              <span class="comparativa-title">Muestreo atmosférico</span>
+              <span class="badge-tag-sm" id="badge-atmosfera">pluma gaussiana</span>
+            </div>
+            <div class="graficos-atm">
+              <div>
+                <div class="grafico-titulo">Eje Z · perfil vertical en el destino</div>
+                <div id="grafico-perfil"></div>
+              </div>
+              <div>
+                <div class="grafico-titulo">Eje X · concentración a lo largo de la ruta</div>
+                <div id="grafico-transecto"></div>
               </div>
             </div>
+            <div class="text-caption mt-2" id="texto-atmosfera"></div>
+            <div class="text-caption mt-2" id="evidencia-historica"></div>
           </div>
 
           <!-- BOTÓN DESCARGAR CAMINOS DENTRO DE RESULTADOS -->
@@ -592,7 +602,7 @@
         <span class="footer-sep">|</span>
         <div class="footer-stat">
           <span class="stat-lbl">Altitud:</span>
-          <strong class="stat-val text-primary" id="mapa-footer-altitud" title="Altitud objetivo de 100 m sobre el terreno; bajo el máximo de 120 m AGL de DAN 151.">100 m AGL</strong>
+          <strong class="stat-val text-primary" id="mapa-footer-altitud" title="z = min(120 m, 0,8 · h_mix): bajo el techo legal DAN 151 y bajo la capa de mezcla.">—</strong>
         </div>
         <span class="footer-sep">|</span>
         <div class="footer-stat">
@@ -627,7 +637,7 @@
         <span class="footer-sep footer-stat-secondary">|</span>
         <div class="footer-stat footer-stat-secondary">
           <span class="stat-lbl">Velocidad:</span>
-          <strong class="stat-val" id="mapa-footer-vel" title="10 m/s: límite operativo para preservar la precisión del sensor de partículas.">36 km/h</strong>
+          <strong class="stat-val" id="mapa-footer-vel">—</strong>
         </div>
       </footer>
     </div>
@@ -1910,12 +1920,12 @@ R = 6.371.000 m &bull; φ = latitud (rad) &bull; λ = longitud (rad)</div>
               <button class="doc-file-btn" type="button" data-docfile="notam_dgac">notam_dgac</button>
               <button class="doc-file-btn" type="button" data-docfile="openmeteo_viento">openmeteo_viento</button>
               <button class="doc-file-btn" type="button" data-docfile="openmeteo_niebla">openmeteo_niebla</button>
+              <button class="doc-file-btn" type="button" data-docfile="metno_lluvia">metno_lluvia</button>
             </div>
             <div class="doc-domain-group">
               <span class="doc-domain-label">Ruteo:</span>
               <button class="doc-file-btn" type="button" data-docfile="ruta_dijkstra">ruta_dijkstra</button>
-              <button class="doc-file-btn" type="button" data-docfile="rutas_comparativas">rutas_comparativas</button>
-              <button class="doc-file-btn" type="button" data-docfile="resumen_resiliencia">resumen_resiliencia</button>
+              <button class="doc-file-btn" type="button" data-docfile="probabilidad_fallas">probabilidad_fallas</button>
             </div>
           </div>
         </div>
@@ -2066,6 +2076,9 @@ R = 6.371.000 m &bull; φ = latitud (rad) &bull; λ = longitud (rad)</div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script src="app.js"></script>
+  <script src="vendor/highs.js"></script>
+  <script src="motor.js?v=fase-e6"></script>
+  <script src="mision.js?v=fase-e6"></script>
+  <script src="app.js?v=fase-e6"></script>
 </body>
 </html>

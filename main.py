@@ -23,10 +23,12 @@ DESCARGA = [
     ("Metadata: relieve SRTM por arista", "metadata/srtm_relieve.py"),
     ("Metadata: manzanas censales (INE)", "metadata/ine_manzanas.py"),
     ("Metadata: antenas y cobertura (OSM)", "metadata/osm_antenas.py"),
+    ("Metadata: obstáculos verticales y chimeneas (OSM)", "metadata/osm_obstaculos.py"),
     ("Amenaza: incendios (NASA FIRMS)", "amenazas/firms_incendios.py"),
     ("Amenaza: tráfico aéreo tripulado (OpenSky)", "amenazas/opensky_aeronaves.py"),
     ("Amenaza: viento (Open-Meteo)", "amenazas/openmeteo_viento.py"),
-    ("Amenaza: niebla costera (Open-Meteo)", "amenazas/openmeteo_niebla.py"),
+    ("Amenaza: niebla costera y humedad (Open-Meteo)", "amenazas/openmeteo_niebla.py"),
+    ("Amenaza: lluvia (MET Norway)", "amenazas/metno_lluvia.py"),
 ]
 
 # 2) Carga: cada .geojson a su tabla (el orden respeta las llaves foráneas)
@@ -38,15 +40,17 @@ CARGA = [
     ("Relieve por arista (SRTM)", "metadata/cargar_srtm_relieve.py"),
     ("Manzanas (INE)", "metadata/cargar_ine_manzanas.py"),
     ("Antenas (OSM)", "metadata/cargar_osm_antenas.py"),
+    ("Obstáculos (OSM)", "metadata/cargar_osm_obstaculos.py"),
     ("Incendios", "amenazas/cargar_firms_incendios.py"),
     ("Tráfico aéreo (OpenSky)", "amenazas/cargar_opensky_aeronaves.py"),
     ("Viento", "amenazas/cargar_openmeteo_viento.py"),
     ("Niebla costera (Open-Meteo)", "amenazas/cargar_openmeteo_niebla.py"),
+    ("Lluvia (MET Norway)", "amenazas/cargar_metno_lluvia.py"),
 ]
 
 # 3) Ruteo base con pgr_dijkstra -> sitio_web/data/ruta_dijkstra.geojson
 RUTEO = "ruteo/ruta_dijkstra.py"
-RUTEO_RESILIENTE = "ruteo/ruteo_resiliente.py"
+EXPERIMENTOS = ["node", "experimentos/experimentos.cjs"]
 
 RESUMEN_SQL = """
 SELECT 'infra_node' AS tabla, count(*) FROM infra_node
@@ -56,6 +60,7 @@ UNION ALL SELECT 'meta_air_quality', count(*) FROM meta_air_quality
 UNION ALL SELECT 'meta_edge_terrain', count(*) FROM meta_edge_terrain
 UNION ALL SELECT 'meta_census_block', count(*) FROM meta_census_block
 UNION ALL SELECT 'meta_telecom_antenna', count(*) FROM meta_telecom_antenna
+UNION ALL SELECT 'meta_obstacle', count(*) FROM meta_obstacle
 UNION ALL SELECT 'threat_event', count(*) FROM threat_event
 """
 
@@ -120,8 +125,11 @@ def main():
         paso("Ruteo base: pgr_dijkstra desde la base hacia cada estación SINCA (costo = longitud)")
         en_etl(RUTEO)
 
-        paso("Ruteo resiliente multiobjetivo: penalización iterativa Akgün et al. (2000) (k >= 2)")
-        en_etl(RUTEO_RESILIENTE)
+        paso("Experimentos: 4 técnicas × 8 estaciones × 3 escenarios con el motor del sitio (sitio_web/motor.js)")
+        try:
+            subprocess.run(EXPERIMENTOS, cwd=RAIZ, check=True)
+        except FileNotFoundError:
+            print("  Node.js no está instalado: se omiten los experimentos (el sitio calcula las rutas en vivo).")
 
         paso("Sitio web (Leaflet)")
         compose("up", "-d", "web")

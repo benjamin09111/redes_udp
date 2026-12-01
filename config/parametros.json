@@ -1,21 +1,54 @@
 {
+  "_doc": "Fuente única de parámetros del simulador (sitio_web/motor.js) y de los scripts Python. Cualquier cambio debe reflejarse en el paper (IEEE_paper/main.tex).",
   "lambdas": {
+    "_unidad": "fallas por km recorrido",
     "base": 0.005,
     "incendio": 5.0,
     "urbana": 0.08,
-    "sismo": 0.05,
     "sin_cobertura": 0.03,
     "viento": 0.04,
+    "humedad": 0.03,
     "lluvia": 0.03
   },
   "algoritmo": {
-    "beta": 1000.0,
+    "beta": 20000.0,
+    "recompensa_muestreo_m": 200.0,
+    "factor_w_minimo": 0.1,
     "factor_penalizacion_p": 4.0,
+    "iteraciones_ipm": 30,
+    "tolerancia_costo": 0.3,
+    "radio_buffer_m": 200.0,
     "origen_default": "base_scer",
-    "k_rutas": 2
+    "destino_default": "sinca_la_greda",
+    "k_rutas": 2,
+    "criterio_p2": "rpar",
+    "d_buf_minimo": 0.3,
+    "_doc_criterio_p2": "P2 = candidata admisible (L ≤ L_max, W ≤ (1+tolerancia)·W*) que maximiza R(P1,P2). Elegido por la ablación IEEE_paper/resultados/ablacion_t4.md frente a 'dbuf' (máxima disimilitud de buffers) y 'rpar_dmin'."
+  },
+  "uav": {
+    "modelo": "DJI Matrice 350 RTK",
+    "velocidad_crucero_ms": 15.0,
+    "velocidad_muestreo_ms": 3.0,
+    "t_hover_s": 60.0,
+    "autonomia_fabricante_min": 55.0,
+    "reserva_seguridad": 0.2,
+    "alcance_max_ida_km": 10.5,
+    "viento_max_ms": 12.0,
+    "techo_legal_agl_m": 120.0,
+    "fraccion_hmix": 0.8,
+    "h_mix_por_defecto_m": 400.0,
+    "margen_vertical_obstaculo_m": 20.0,
+    "limite_vlos_m": 500.0,
+    "radio_colision_obstaculo_m": 50.0
   },
   "umbrales": {
-    "densidad_urbana_hab_km2": 2500
+    "densidad_urbana_hab_km2": 2500,
+    "visibilidad_min_m": 1000.0,
+    "humedad_relativa_pct": 85.0,
+    "lluvia_nogo_mm_h": 0.1,
+    "viento_contra_min_ms": 5.0,
+    "cono_sotavento_grados": 30.0,
+    "cono_sotavento_km": 4.0
   },
   "contingencia": {
     "nombre": "Foco de contingencia industrial: Planta Asfaltos Quintero",
@@ -24,6 +57,89 @@
     "lat": -32.7801,
     "lon": -71.4935,
     "radio_m": 180.0,
+    "radio_penalizacion_m": 300.0,
     "descripcion": "Incendio industrial simulado en el istmo de Quintero para evaluar resiliencia de la red"
+  },
+  "escenarios": {
+    "nominal": {
+      "nombre": "Nominal",
+      "descripcion": "Sólo capas estáticas: densidad urbana, cobertura C2 y obstáculos. Sirve de referencia sin amenazas meteorológicas.",
+      "activos": {
+        "incendio": false,
+        "urbana": true,
+        "sin_cobertura": true,
+        "viento": false,
+        "humedad": false,
+        "niebla": false,
+        "lluvia": false,
+        "obstaculos": true
+      },
+      "contingencia": false
+    },
+    "observado": {
+      "nombre": "Observado",
+      "descripcion": "Condiciones tal como las entregaron las APIs en la última descarga (viento, niebla, lluvia, incendios). Puede dejar destinos inalcanzables.",
+      "activos": {
+        "incendio": true,
+        "urbana": true,
+        "sin_cobertura": true,
+        "viento": true,
+        "humedad": true,
+        "niebla": true,
+        "lluvia": true,
+        "obstaculos": true
+      },
+      "contingencia": false
+    },
+    "contingencia": {
+      "nombre": "Contingencia",
+      "descripcion": "Caso de demostración: incendio industrial simulado en el istmo de Quintero, que corta el corredor más corto hacia el norte.",
+      "activos": {
+        "incendio": true,
+        "urbana": true,
+        "sin_cobertura": true,
+        "viento": true,
+        "humedad": false,
+        "niebla": false,
+        "lluvia": true,
+        "obstaculos": true
+      },
+      "contingencia": true
+    }
+  },
+  "simulacion": {
+    "monte_carlo_n": 10000,
+    "semilla": 2026,
+    "n_experimentos": 20000,
+    "radios_zonales_m": [
+      180,
+      450,
+      1000
+    ]
+  },
+  "pluma": {
+    "_doc": "Modelo gaussiano con reflexión en suelo y capa de mezcla. Emisión relativa igual para todas las chimeneas (no hay tasas de emisión horarias públicas por chimenea): los resultados son relativos y se escalan con la observación SINCA en superficie.",
+    "emision_relativa": 1.0,
+    "elevacion_pluma_m": 0.0,
+    "clase_estabilidad_defecto": "D",
+    "altura_toma_sinca_m": 3.0,
+    "fuentes_inactivas": [
+      {
+        "nombre": "Chimenea Principal Ex-Fundición Codelco Ventanas",
+        "motivo": "Fundición cerrada en mayo de 2023; no emite en el período analizado (2024–2025)."
+      }
+    ]
+  },
+  "perfil_vertical": {
+    "_doc": "Perfil vertical en el destino: hover en cada nivel ≤ z_misión.",
+    "activo": true,
+    "niveles_m": [
+      30,
+      60,
+      90,
+      120
+    ],
+    "t_hover_nivel_s": 60.0,
+    "velocidad_vertical_ms": 3.0
   }
 }
