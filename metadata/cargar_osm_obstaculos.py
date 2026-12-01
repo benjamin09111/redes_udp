@@ -25,10 +25,10 @@ def cargar(cur):
             geom geometry(Geometry, 4326) NOT NULL
         );
         CREATE INDEX IF NOT EXISTS meta_obstacle_geom_idx ON meta_obstacle USING gist (geom);
-        DELETE FROM meta_obstacle WHERE source_id = %s;
-        """,
-        (source_id,),
+        """
     )
+    # psycopg 3 no admite varias sentencias en una consulta con parámetros.
+    cur.execute("DELETE FROM meta_obstacle WHERE source_id = %s;", (source_id,))
     for f in fc["features"]:
         p = f["properties"]
         cur.execute(
