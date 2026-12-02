@@ -23,7 +23,8 @@
     "k_rutas": 2,
     "criterio_p2": "rpar",
     "d_buf_minimo": 0.3,
-    "_doc_criterio_p2": "P2 = candidata admisible (L ≤ L_max, W ≤ (1+tolerancia)·W*) que maximiza R(P1,P2). Elegido por la ablación IEEE_paper/resultados/ablacion_t4.md frente a 'dbuf' (máxima disimilitud de buffers) y 'rpar_dmin'."
+    "_doc_criterio_p2": "P2 = candidata admisible (L ≤ L_max, W ≤ (1+tolerancia)·W*) que maximiza R(P1,P2). Elegido por la ablación IEEE_paper/resultados/ablacion_t4.md frente a 'dbuf' (máxima disimilitud de buffers) y 'rpar_dmin'.",
+    "paso_exposicion_m": 50
   },
   "uav": {
     "modelo": "DJI Matrice 350 RTK",
@@ -39,7 +40,9 @@
     "h_mix_por_defecto_m": 400.0,
     "margen_vertical_obstaculo_m": 20.0,
     "limite_vlos_m": 500.0,
-    "radio_colision_obstaculo_m": 50.0
+    "radio_colision_obstaculo_m": 50.0,
+    "velocidad_ascenso_ms": 3.0,
+    "_doc_velocidad_ascenso_ms": "Supuesto: velocidad con que se convierte el ascenso del terreno en tiempo equivalente de vuelo. Es conservadora porque supone que el ascenso no se solapa con el avance horizontal. Su efecto se acota en IEEE_paper/resultados/sensibilidad_auxiliar.md."
   },
   "umbrales": {
     "densidad_urbana_hab_km2": 2500,
@@ -131,15 +134,27 @@
     ]
   },
   "perfil_vertical": {
-    "_doc": "Perfil vertical en el destino: hover en cada nivel ≤ z_misión.",
+    "_doc": "Perfil vertical en el destino, medido en ascenso (Hedworth et al., 2022). Niveles 40/80/120 m: menor número de niveles que captura el núcleo de la pluma en el 100 % de los casos estación-hora (IEEE_paper/resultados/tradeoff_altura.md).",
     "activo": true,
     "niveles_m": [
-      30,
-      60,
-      90,
+      40,
+      80,
       120
     ],
     "t_hover_nivel_s": 60.0,
     "velocidad_vertical_ms": 3.0
+  },
+  "categorias_amenaza": {
+    "_doc": "Amenazas al vuelo (pérdida o aborto del UAV) vs. a la medición (muestra no representativa). R = R_vuelo · R_medición.",
+    "vuelo": [
+      "incendio",
+      "urbana",
+      "sin_cobertura",
+      "viento"
+    ],
+    "medicion": [
+      "humedad",
+      "lluvia"
+    ]
   }
 }

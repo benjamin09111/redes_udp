@@ -133,7 +133,13 @@ const Mision = (() => {
       if (chk) activos[f.id] = chk.checked;
     });
     const hmix = parseFloat($('input-hmix')?.value);
-    return { clave, activos, contingencia: base.contingencia && activos.incendio, hMixM: Number.isFinite(hmix) && hmix > 0 ? hmix : undefined };
+    // La recompensa a sotavento usa el mismo viento que el modelo de pluma (panel de meteorología).
+    const dir = parseFloat($('input-met-dir')?.value), u = parseFloat($('input-met-u')?.value);
+    return {
+      clave, activos, contingencia: base.contingencia && activos.incendio,
+      hMixM: Number.isFinite(hmix) && hmix > 0 ? hmix : undefined,
+      viento: Number.isFinite(dir) ? { dirDesde: dir, u10: Number.isFinite(u) ? u : 3 } : undefined,
+    };
   }
 
   function reconstruirGrafo() {
@@ -230,8 +236,8 @@ const Mision = (() => {
     const redibujarMet = () => { dibujarPluma(); if (estado.resultado) dibujarResultado(); };
     $('input-hmix')?.addEventListener('change', alCambiarEscenario);
     $('select-clase-pasquill')?.addEventListener('change', redibujarMet);
-    $('input-met-dir')?.addEventListener('change', redibujarMet);
-    $('input-met-u')?.addEventListener('change', redibujarMet);
+    $('input-met-dir')?.addEventListener('change', alCambiarEscenario);
+    $('input-met-u')?.addEventListener('change', alCambiarEscenario);
     $('select-met')?.addEventListener('change', () => { aplicarMeteorologia(); alCambiarEscenario(); });
     aplicarMeteorologia();
     $('btn-sortear-fallas')?.addEventListener('click', sortearUnEscenario);
@@ -366,7 +372,7 @@ const Mision = (() => {
     } else if (cSuelo <= umbral) {
       textoZ = `<strong>La pluma pasa sólo en altura:</strong> a ${zRef} m (toma SINCA) el modelo da ≈ 0, pero a ${niveles.map((z) => `${z} m`).join(', ')} alcanza ${niveles.map((z) => fmtPct(cNivel(z) / cmax, 0)).join(', ')} del máximo. Una estación de suelo no registraría este episodio.`;
     } else {
-      const razones = niveles.map((z) => `${z} m: ×${num(cNivel(z) / cSuelo, 2)}`).join(' · ');
+      const razones = niveles.map((z) => `${z} m: ×${num(cNivel(z) / cSuelo, 2)}`).join(' · ') + ' (medido en ascenso)';
       const ancla = so2 ? ` Con SO₂ = ${num(so2.value, 1)} µg/m³N medido en superficie (${(so2.observed_at || '').slice(0, 16).replace('T', ' ')}), la estimación modelada es ${niveles.map((z) => `${num((so2.value * cNivel(z)) / cSuelo, 1)} µg/m³N a ${z} m`).join(', ')}.` : '';
       textoZ = `Razón C(z)/C(${zRef} m) en los niveles de muestreo: ${razones}.${ancla}`;
     }
@@ -737,7 +743,9 @@ const Mision = (() => {
       ['Saltos', ev.saltos],
       ['Exposición H = Σλ·L', num(ev.H, 4)],
       ['Resiliencia R(P)', num(ev.resiliencia, 4)],
+      ['· R vuelo / R medición', `${num(ev.resilienciaVuelo, 4)} / ${num(ev.resilienciaMedicion, 4)}`],
       ['Tiempo de vuelo', fmtTiempo(ev.tVueloS)],
+      ['Ascenso / descenso del terreno', `${Math.round(ev.ascensoM)} m / ${Math.round(ev.descensoM)} m`],
       ['Cómputo', `${num(ms, 1)} ms`],
       ['Estado', estadoRuta(ev).texto],
     ];
@@ -890,7 +898,7 @@ const Mision = (() => {
     const usoMin = frac * der.autonomiaUtilMin;
     const resto = Math.max(0, 1 - frac);
     const clsB = frac > 1 ? 'danger' : resto < 0.2 ? 'warning' : 'ok';
-    const txtB = `${num(usoMin, 1)} / ${num(der.autonomiaUtilMin, 0)} min (ida, ${ev.nivelesPerfil.length ? `perfil de ${ev.nivelesPerfil.length} niveles` : `hover ${uav.t_hover_s} s`} y vuelta)`;
+    const txtB = `${num(usoMin, 1)} / ${num(der.autonomiaUtilMin, 0)} min (ida, ${ev.nivelesPerfil.length ? `perfil de ${ev.nivelesPerfil.length} niveles` : `hover ${uav.t_hover_s} s`}, vuelta y ascenso del terreno: ${num(ev.tAscensoS / 60, 1)} min)`;
     setHtml('res-bateria', `<span class="${clsB === 'danger' ? 'text-bad' : clsB === 'warning' ? 'text-warning' : 'text-good'}">${txtB}</span>`);
     setHtml('mapa-footer-bateria', `<span class="badge-status-${clsB}">${Math.round(resto * 100)} % restante</span>`);
 

@@ -1,0 +1,39 @@
+\documentclass[border=1pt]{standalone}
+% Fuente de la Fig. 3 (mapa de focos aleatorios). Se compila aparte para que main.tex no dibuje
+% 1700 elementos con pgfplots en cada compilación. Regenerar:
+%   node experimentos/cifras_paper.cjs && cd IEEE_paper/figuras && pdflatex fig_focos.tex
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{newtxtext,newtxmath}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\begin{document}
+\fontsize{10}{12}\selectfont
+\begin{tikzpicture}
+\begin{axis}[width=6.3cm, unit vector ratio=0.84 1, scale only axis=false,
+  xlabel={Longitud}, ylabel={Latitud}, tick label style={font=\tiny}, label style={font=\scriptsize},
+  xticklabel style={/pgf/number format/.cd, fixed, precision=2, use period},
+  yticklabel style={/pgf/number format/.cd, fixed, precision=2, use period},
+  colormap={efecto}{rgb255=(205,205,215) rgb255=(253,174,97) rgb255=(215,48,39) rgb255=(120,0,20)},
+  point meta min=0, point meta max=20,
+  colorbar, colorbar style={width=2mm, ylabel={T1h$-$T1 (puntos)}, ylabel style={font=\tiny}, yticklabel style={font=\tiny}},
+  enlargelimits=0.02, axis background/.style={fill=blue!3},
+  legend style={font=\tiny, at={(0.5,-0.25)}, anchor=north, legend columns=2, column sep=4pt, row sep=-1pt, inner sep=1.5pt, draw=none}, legend cell align=left]
+\addplot[gray!45, line width=0.25pt, forget plot] table[x index=0, y index=1] {../resultados/aristas_mapa.dat};
+\addplot[only marks, mark=*, mark size=0.35pt, gray!60]
+  table[x=lon, y=lat, restrict expr to domain={\thisrow{activo}}{0:0}] {../resultados/focos_mapa.csv};
+\addlegendentry{Foco sin aristas bloqueadas}
+\addplot[scatter, only marks, mark=*, mark size=1.3pt, scatter src=explicit, draw opacity=0.4]
+  table[x=lon, y=lat, meta=bloq, restrict expr to domain={\thisrow{activo}}{1:1}] {../resultados/focos_mapa.csv};
+\addlegendentry{Foco activo (color: efecto)}
+\addplot[only marks, mark=triangle*, mark size=2pt, black]
+  table[x=lon, y=lat, restrict expr to domain={\thisrow{sinca}}{1:1}] {../resultados/nodos_mapa.csv};
+\addlegendentry{Estación SINCA}
+\addplot[only marks, mark=diamond*, mark size=2.4pt, violet]
+  table[x=lon, y=lat, restrict expr to domain={\thisrow{base}}{1:1}] {../resultados/nodos_mapa.csv};
+\addlegendentry{Base}
+\addplot[only marks, mark=star, mark size=3pt, very thick, red!70!black] coordinates {(-71.4935,-32.7801)};
+\addlegendentry{Foco del caso de demostración}
+\end{axis}
+\end{tikzpicture}
+\end{document}

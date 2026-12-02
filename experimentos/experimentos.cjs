@@ -20,6 +20,10 @@ const cargarDatos = require('../tests/cargar_datos.cjs');
 const RAIZ = path.resolve(__dirname, '..');
 const Motor = cargarDatos.cargarMotor();
 const { cfg, datos } = cargarDatos();
+// Meteorología típica (ERA5): define la recompensa a sotavento, la cota de vuelo y la pluma para C5.
+const MET = cargarDatos.meteorologiaTipica();
+const FUENTES = Motor.fuentesEmision(datos, cfg);
+const escenarioCon = (esc) => ({ activos: esc.activos, contingencia: esc.contingencia, hMixM: MET.hMix, viento: { dirDesde: MET.dirDesde, u10: MET.u10 } });
 const N_MC = cfg.simulacion.n_experimentos;
 const SEMILLA = cfg.simulacion.semilla;
 const REPETICIONES_TIEMPO = 5;
@@ -49,8 +53,10 @@ function cronometrar(fn) {
   const probabilidades = { generado: new Date().toISOString(), formula: 'P_falla(e) = 1 - exp(-lambda(e) * L_km(e))', escenarios: {} };
 
   for (const [claveEsc, esc] of Object.entries(cfg.escenarios)) {
-    const escenario = { activos: esc.activos, contingencia: esc.contingencia };
-    const g = Motor.construirGrafo(datos, cfg, escenario);
+    const g = Motor.construirGrafo(datos, cfg, escenarioCon(esc));
+    const coordsN = Object.values(g.nodos).map((n) => n.coord);
+    const bbox = [Math.min(...coordsN.map((c) => c[0])), Math.min(...coordsN.map((c) => c[1])), Math.max(...coordsN.map((c) => c[0])), Math.max(...coordsN.map((c) => c[1]))];
+    const cRef = Motor.concentracionReferencia(FUENTES, bbox, g.derivados.zMisionM, MET);
     probabilidades.escenarios[claveEsc] = { nombre: esc.nombre, z_mision_m: g.derivados.zMisionM, ...Motor.tablaProbabilidades(g) };
     const o = g.nodosPorCode[cfg.algoritmo.origen_default].id;
     const destinos = Object.values(g.nodos).filter((n) => n.category === 'sinca');
@@ -98,6 +104,11 @@ function cronometrar(fn) {
           ic95_inf: mc[t.id] ? +mc[t.id].ic95[0].toFixed(5) : 0,
           ic95_sup: mc[t.id] ? +mc[t.id].ic95[1].toFixed(5) : 0,
           conmutaciones_mc: mc[t.id] ? +mc[t.id].conmutaciones.toFixed(5) : 0,
+          exito_mc_reactivo: mc[t.id] ? +mc[t.id].exitoReactivo.toFixed(5) : 0,
+          R_vuelo_P1: ev ? +ev.resilienciaVuelo.toFixed(5) : null,
+          R_medicion_P1: ev ? +ev.resilienciaMedicion.toFixed(5) : null,
+          km_pluma_P1: ev ? +Motor.valorMedicion(FUENTES, ev.coords, g.derivados.zMisionM, MET, cRef).kmPluma.toFixed(4) : null,
+          pct_ruta_en_pluma_P1: ev ? +(100 * Motor.valorMedicion(FUENTES, ev.coords, g.derivados.zMisionM, MET, cRef).fraccionPluma).toFixed(1) : null,
           pct_urbana_P1: ev ? +(ev.exposicionPct.urbana || 0).toFixed(1) : null,
           pct_sin_c2_P1: ev ? +(ev.exposicionPct.sin_cobertura || 0).toFixed(1) : null,
           ms_mediana: +c.ms.toFixed(3),
@@ -127,7 +138,7 @@ function cronometrar(fn) {
     for (const beta of BETAS) {
       const c = JSON.parse(JSON.stringify(cfg));
       c.algoritmo.beta = beta;
-      const g = Motor.construirGrafo(datos, c, { activos: esc.activos, contingencia: esc.contingencia });
+      const g = Motor.construirGrafo(datos, c, escenarioCon(esc));
       const o = g.nodosPorCode[cfg.algoritmo.origen_default].id;
       Object.values(g.nodos).filter((n) => n.category === 'sinca').forEach((n) => {
         const ev = Motor.evaluarRuta(g, Motor.dijkstra(g, o, n.id, Motor.costoRiesgo));
@@ -152,6 +163,7 @@ function cronometrar(fn) {
     generado: new Date().toISOString(),
     parametros: cfg,
     monte_carlo: { N: N_MC, semilla: SEMILLA },
+    meteorologia: MET,
     tiempo: `mediana de ${REPETICIONES_TIEMPO} repeticiones, Node ${process.version}`,
     filas,
   }, null, 2));
@@ -159,7 +171,7 @@ function cronometrar(fn) {
   const colsS = Object.keys(sens[0]);
   fs.writeFileSync(path.join(dirRes, 'sensibilidad_beta.csv'), [colsS.join(','), ...sens.map((f) => colsS.map((c) => f[c] ?? '').join(','))].join('\n') + '\n');
 
-  // Resumen consolidado por destino (formato pedido en INSTRUCCIONES_FASE3_EQUIPO.md), escenario de contingencia.
+  // Resumen consolidado por destino (formato de la fase 3 del curso), escenario de contingencia.
   const claves = { t1: 'dijkstra_distancia', t2: 'milp_exacto', t3: 'dijkstra_multicriterio', t4: 'metaheuristica_akgun' };
   const resumenFase3 = { generado: new Date().toISOString(), escenario: 'contingencia', monte_carlo: { N: N_MC, semilla: SEMILLA }, destinos: [] };
   [...new Set(filas.map((f) => f.destino))].forEach((code) => {

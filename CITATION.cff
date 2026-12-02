@@ -1,0 +1,28 @@
+cff-version: 1.2.0
+message: "Si usa este software o sus datos, por favor cítelo así."
+title: "Rutas de UAV para muestreo atmosférico bajo amenazas al vuelo y a la muestra: información de bloqueos y redundancia en Quintero–Puchuncaví, Chile"
+type: software
+authors:
+  - family-names: Morales
+    given-names: Benjamín
+    affiliation: Universidad Diego Portales
+  - family-names: Polanco
+    given-names: Benjamín
+    affiliation: Universidad Diego Portales
+  - family-names: Aceituno
+    given-names: Benjamín
+    affiliation: Universidad Diego Portales
+  - family-names: Morales
+    given-names: Aldo
+    affiliation: Universidad Diego Portales
+repository-code: "https://github.com/benjamin09111/redes_udp"
+license: MIT
+date-released: 2026-12-02
+keywords:
+  - UAV
+  - muestreo atmosférico
+  - ruteo resiliente
+  - rutas disímiles
+  - SIG
+  - Monte Carlo
+  - Chile

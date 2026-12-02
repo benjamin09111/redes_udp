@@ -1,291 +1,426 @@
 \documentclass[conference]{IEEEtran}
 \IEEEoverridecommandlockouts
-% The preceding line is only needed to identify funding in the first footnote. If that is unneeded, please comment it out.
+% Compilar con pdfLaTeX:  pdflatex main && bibtex main && pdflatex main && pdflatex main
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-noshorthands,es-tabla]{babel}
 \usepackage{cite}
 \usepackage{amsmath,amssymb,amsfonts}
+\usepackage{icomma}
+\usepackage{algorithm}
 \usepackage{algorithmic}
 \usepackage{graphicx}
 \usepackage{textcomp}
 \usepackage{xcolor}
-\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
-    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{url}
+\usepackage{zref-user,zref-savepos,zref-abspage}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\usetikzlibrary{positioning,arrows.meta}
+\renewcommand{\algorithmicrequire}{\textbf{Entrada:}}
+\renewcommand{\algorithmicensure}{\textbf{Salida:}}
+\floatname{algorithm}{Algoritmo}
+\newcommand{\Lmax}{L_{\max}}
+\hyphenation{Pu-chun-ca-ví Quin-te-ro re-si-lien-cia}
+\input{cifras_aleatorias}
+
 \begin{document}
 
-% https://www.ieee.org/conferences/publishing/templates.html
-% https://jems3.sbc.org.br/latincom2024
+\title{Rutas de UAV para muestreo atmosférico bajo amenazas al vuelo y a la muestra: información de bloqueos y redundancia en Quintero--Puchuncaví, Chile}
 
-\title{Conference Paper Title*\\
-{\footnotesize \textsuperscript{*}Note: Sub-titles are not captured in Xplore and
-should not be used}
-\thanks{Identify applicable funding agency here. If none, delete this.}
-}
-
-\author{\IEEEauthorblockN{1\textsuperscript{st} Given Name Surname}
-\IEEEauthorblockA{\textit{dept. name of organization (of Aff.)} \\
-\textit{name of organization (of Aff.)}\\
-City, Country \\
-email address or ORCID}
+\author{\IEEEauthorblockN{Benjamín Morales}
+\IEEEauthorblockA{\textit{Facultad de Ingeniería y Ciencias} \\
+\textit{Universidad Diego Portales}\\
+Santiago, Chile\\
+benjamin.morales3@mail.udp.cl}
 \and
-\IEEEauthorblockN{2\textsuperscript{nd} Given Name Surname}
-\IEEEauthorblockA{\textit{dept. name of organization (of Aff.)} \\
-\textit{name of organization (of Aff.)}\\
-City, Country \\
-email address or ORCID}
+\IEEEauthorblockN{Benjamín Polanco}
+\IEEEauthorblockA{\textit{Facultad de Ingeniería y Ciencias} \\
+\textit{Universidad Diego Portales}\\
+Santiago, Chile\\
+benjamin.polanco@mail.udp.cl}
 \and
-\IEEEauthorblockN{3\textsuperscript{rd} Given Name Surname}
-\IEEEauthorblockA{\textit{dept. name of organization (of Aff.)} \\
-\textit{name of organization (of Aff.)}\\
-City, Country \\
-email address or ORCID}
+\IEEEauthorblockN{Benjamín Aceituno}
+\IEEEauthorblockA{\textit{Facultad de Ingeniería y Ciencias} \\
+\textit{Universidad Diego Portales}\\
+Santiago, Chile\\
+benjamin.aceituno@mail.udp.cl}
 \and
-\IEEEauthorblockN{4\textsuperscript{th} Given Name Surname}
-\IEEEauthorblockA{\textit{dept. name of organization (of Aff.)} \\
-\textit{name of organization (of Aff.)}\\
-City, Country \\
-email address or ORCID}
-\and
-\IEEEauthorblockN{5\textsuperscript{th} Given Name Surname}
-\IEEEauthorblockA{\textit{dept. name of organization (of Aff.)} \\
-\textit{name of organization (of Aff.)}\\
-City, Country \\
-email address or ORCID}
-\and
-\IEEEauthorblockN{6\textsuperscript{th} Given Name Surname}
-\IEEEauthorblockA{\textit{dept. name of organization (of Aff.)} \\
-\textit{name of organization (of Aff.)}\\
-City, Country \\
-email address or ORCID}
+\IEEEauthorblockN{Aldo Morales}
+\IEEEauthorblockA{\textit{Facultad de Ingeniería y Ciencias} \\
+\textit{Universidad Diego Portales}\\
+Santiago, Chile\\
+aldo.morales@mail.udp.cl}
 }
 
 \maketitle
 
 \begin{abstract}
-This document is a model and instructions for \LaTeX.
-This and the IEEEtran.cls file define the components of your paper [title, text, heads, etc.]. *CRITICAL: Do Not Use Symbols, Special Characters, Footnotes, 
-or Math in Paper Title or Abstract.
+En Quintero--Puchuncaví, la red oficial mide el SO$_2$ a ras de suelo en ocho puntos, mientras las plumas industriales viajan en altura y entre estaciones. Un UAV multirrotor puede tomar esa muestra, pero sólo sirve si llega al punto, mide el perfil vertical sin que la muestra quede sesgada y regresa. Adaptamos el planificador global de Kosior et~al.\ y el método de rutas disímiles de Akgün et~al.\ a este problema con datos abiertos del territorio chileno: un grafo de vuelo de 273 nodos, un modelo que separa las amenazas que impiden la muestra de las que la sesgan, y cuatro técnicas de ruteo evaluadas con Monte Carlo, líneas base con las mismas restricciones y un diseño factorial. En una red poco mallada, conocer los bloqueos es decisivo cuando un incendio corta el corredor principal (\BloqFijo{} puntos de misiones con muestra válida), pero de \FocosTotal{} incendios sorteados, de los que \FocosActivos{} bloquean alguna arista, su efecto medio es de \BloqMedia{} puntos. Una ruta de respaldo suma entre \RedReacMin{} y \RedReacMax{} puntos aun cuando el UAV sólo detecta la falla al llegar a ella (hasta \RedIdealMax{} con información perfecta, una cota superior), y elegirla por confiabilidad en lugar de una penalización simple no cambia el resultado. Con las condiciones observadas y las tasas supuestas, las amenazas que sesgan la muestra explican cerca de dos tercios de la falla modelada. Para quien diseñe estos sistemas, la información de amenazas y la redundancia importan más que el criterio de selección del respaldo.
 \end{abstract}
 
 \begin{IEEEkeywords}
-component, formatting, style, styling, insert
+UAV, muestreo atmosférico, ruteo resiliente, rutas disímiles, SIG, Monte Carlo, Chile.
 \end{IEEEkeywords}
 
-\section{Introduction}
-This document is a model and instructions for \LaTeX.
-Please observe the conference page limits. 
+% =====================================================================
+\section{Introducción}
+% =====================================================================
+La bahía de Quintero--Puchuncaví concentra un complejo industrial con fundición, termoeléctricas a carbón, terminales de combustibles y una refinería. Fue declarada zona saturada por dióxido de azufre (SO$_2$) y material particulado en 1993 y opera bajo un plan de descontaminación desde 2018~\cite{mma2018ppda}; los episodios de 2018, con más de mil atenciones de urgencia, renovaron la exigencia de vigilancia~\cite{cr2_2023}.
 
-\section{Ease of Use}
+La vigilancia oficial descansa en estaciones fijas del Sistema de Información Nacional de Calidad del Aire (SINCA)~\cite{sinca}, que miden a unos 3~m de altura en ocho puntos del área. Las chimeneas emiten entre 75 y 140~m de altura y, cuando la capa de mezcla queda bajo la fuente, la pluma viaja sobre la inversión térmica sin alcanzar el suelo~\cite{stull1988,seinfeld2016}; además, los penachos son estrechos frente a la separación entre estaciones. Un UAV multirrotor puede medir en altura y entre estaciones~\cite{villa2016}. Lo que importa de su vuelo es la \emph{muestra}: una medición vale si el UAV llega al punto, completa el perfil vertical en condiciones que no la sesgan y regresa con el dato. Por eso las amenazas se definen aquí por su efecto sobre la medición: un incendio, la niebla, una ráfaga o la pérdida de enlace impiden obtenerla, y la humedad, la llovizna o el humo la sesgan aunque el vehículo regrese intacto~\cite{pang2018,crilley2018}.
 
-\subsection{Maintaining the Integrity of the Specifications}
+La pregunta de investigación es: \emph{bajo amenazas espaciales y dentro de la autonomía del UAV, ¿qué decisiones de planificación aumentan la probabilidad de obtener una muestra válida, y cuánto aporta cada una?} Se separan tres: conocer los bloqueos, disponer de una ruta de respaldo y elegir ese respaldo por confiabilidad.
 
-The IEEEtran class file is used to format your paper and style the text. All margins, 
-column widths, line spaces, and text fonts are prescribed; please do not 
-alter them. You may note peculiarities. For example, the head margin
-measures proportionately more than is customary. This measurement 
-and others are deliberate, using specifications that anticipate your paper 
-as one part of the entire proceedings, and not as an independent document. 
-Please do not revise any of the current designations.
-
-\section{Prepare Your Paper Before Styling}
-Before you begin to format your paper, first write and save the content as a 
-separate text file. Complete all content and organizational editing before 
-formatting. Please note sections \ref{AA}--\ref{SCM} below for more information on 
-proofreading, spelling and grammar.
-
-Keep your text and graphic files separate until after the text has been 
-formatted and styled. Do not number text heads---{\LaTeX} will do that 
-for you.
-
-\subsection{Abbreviations and Acronyms}\label{AA}
-Define abbreviations and acronyms the first time they are used in the text, 
-even after they have been defined in the abstract. Abbreviations such as 
-IEEE, SI, MKS, CGS, ac, dc, and rms do not have to be defined. Do not use 
-abbreviations in the title or heads unless they are unavoidable.
-
-\subsection{Units}
+El trabajo adapta dos antecedentes extranjeros al caso chileno. De Kosior et~al.~\cite{kosior2024}, que planifican el muestreo de contaminación con un UAV de ala fija, toma la separación entre un planificador global, previo al despegue, y uno local en vuelo, y se concentra en el global. De Akgün et~al.~\cite{akgun2000}, que generan rutas disímiles para transporte de materiales peligrosos, toma la generación de rutas candidatas para preparar un respaldo. Las contribuciones son:
 \begin{itemize}
-\item Use either SI (MKS) or CGS as primary units. (SI units are encouraged.) English units may be used as secondary units (in parentheses). An exception would be the use of English units as identifiers in trade, such as ``3.5-inch disk drive''.
-\item Avoid combining SI and CGS units, such as current in amperes and magnetic field in oersteds. This often leads to confusion because equations do not balance dimensionally. If you must use mixed units, clearly state the units for each quantity that you use in an equation.
-\item Do not mix complete spellings and abbreviations of units: ``Wb/m\textsuperscript{2}'' or ``webers per square meter'', not ``webers/m\textsuperscript{2}''. Spell out units when they appear in text: ``. . . a few henries'', not ``. . . a few H''.
-\item Use a zero before decimal points: ``0.25'', not ``.25''. Use ``cm\textsuperscript{3}'', not ``cc''.)
+\item Un modelo de falla centrado en la muestra, construido sobre datos SIG del territorio chileno: manzanas del Censo 2017 (INE), la red SINCA, la normativa de la DGAC (DAN~151), relieve SRTM y obstáculos y antenas de OpenStreetMap en la bahía, con un índice de confiabilidad que separa las amenazas que impiden la muestra de las que la sesgan.
+\item Un pipeline reproducible con datos abiertos (APIs $\rightarrow$ GeoJSON $\rightarrow$ PostGIS/pgRouting $\rightarrow$ motor de simulación $\rightarrow$ plataforma web) y, hasta donde sabemos, la primera aplicación de planificación de rutas de UAV para muestreo atmosférico en Quintero--Puchuncaví.
+\item Un diseño experimental que atribuye la ganancia: líneas base con las mismas restricciones duras, un diseño factorial pareado, conmutación ideal y reactiva, y \FocosTotal{} incendios sorteados en ubicaciones aleatorias (\FocosActivos{} bloquean al menos una arista) en lugar de un único escenario.
+\item El resultado de que, en una red de vuelo poco mallada, la información de bloqueos y la redundancia determinan el éxito, mientras que el criterio para elegir el respaldo importa poco.
 \end{itemize}
+Es un estudio computacional: las tasas de falla son supuestas y las probabilidades son condicionales al modelo (Sección~\ref{sec:limit}).
 
-\subsection{Equations}
-Number equations consecutively. To make your 
-equations more compact, you may use the solidus (~/~), the exp function, or 
-appropriate exponents. Italicize Roman symbols for quantities and variables, 
-but not Greek symbols. Use a long dash rather than a hyphen for a minus 
-sign. Punctuate equations with commas or periods when they are part of a 
-sentence, as in:
-\begin{equation}
-a+b=\gamma\label{eq}
-\end{equation}
+% =====================================================================
+\section{Estado del arte}\label{sec:sota}
+% =====================================================================
+\subsection{Medición atmosférica con UAV y su calidad}
+Los UAV pequeños se han consolidado como plataforma de medición de calidad del aire por su capacidad de perfilar la columna y acercarse a las fuentes~\cite{villa2016}. En plumas volcánicas, sistemas multirrotor con sensores electroquímicos de SO$_2$ han medido composición y flujo a varios kilómetros~\cite{galle2021,karbach2022}. Tres condicionantes de la calidad de la muestra se incorporan aquí: la estela del rotor, que en un gradiente vertical hace sobreestimar la concentración en cerca de 50~\% en descenso y menos en ascenso~\cite{hedworth2022}; el tiempo de respuesta de los sensores electroquímicos, cercano a 8~s para SO$_2$~\cite{karbach2022}; y la humedad, que aumenta la señal de los sensores de SO$_2$~\cite{pang2018} y sesga los contadores ópticos de partículas sobre 85~\%~\cite{crilley2018}.
 
-Be sure that the 
-symbols in your equation have been defined before or immediately following 
-the equation. Use ``\eqref{eq}'', not ``Eq.~\eqref{eq}'' or ``equation \eqref{eq}'', except at 
-the beginning of a sentence: ``Equation \eqref{eq} is . . .''
+\subsection{Planificación de rutas de UAV para muestreo}
+Kosior et~al.~\cite{kosior2024} proponen un planificador adaptativo en dos niveles para un UAV de ala fija que mide contaminación: el planificador global genera, con metaheurísticas, rutas libres de obstáculos y eficientes en energía hacia un área de medición definida por expertos, considerando terreno, viento y espacio aéreo, y el local recalcula la ruta en vuelo cuando un punto se vuelve inalcanzable. No modelan amenazas a la muestra ni la probabilidad de completar la misión, y su respaldo es un sitio de aterrizaje alternativo, no una ruta preparada antes del despegue.
 
-\subsection{\LaTeX-Specific Advice}
+\subsection{Rutas alternativas, disimilitud y resiliencia}
+El camino mínimo de Dijkstra~\cite{dijkstra1959} es la base de los planificadores en grafos. El algoritmo de Yen entrega los $k$ caminos más cortos~\cite{yen1971}, que suelen diferir en pocas aristas y fallar juntos ante amenazas zonales, y Suurballe obtiene caminos disjuntos de largo total mínimo~\cite{suurballe1974}, lo que en redes poco malladas fuerza desvíos largos~\cite{bhandari1999}. La literatura de transporte de materiales peligrosos formalizó las rutas disímiles: el método de penalización iterativa (IPM)~\cite{johnson1992} encarece las aristas ya usadas y vuelve a resolver, y Akgün et~al.~\cite{akgun2000} generan muchas candidatas y eligen un subconjunto disperso por $p$-dispersión~\cite{erkut1990}; otras extensiones miden la disimilitud con \emph{buffers}~\cite{dellolmo2005} o como problema biobjetivo~\cite{marti2009}. La teoría de confiabilidad modela la falla por exposición con una tasa constante y compone caminos en serie-paralelo~\cite{billinton1992,bhandari1999}. Las tasas de falla de UAV se han estimado a partir de sus subsistemas~\cite{petritoli2018}, y SORA clasifica el riesgo en tierra según la densidad de población sobrevolada~\cite{jarus2024sora}. La Tabla~\ref{tab:sota} resume la brecha: ningún trabajo revisado combina amenazas a la muestra, rutas redundantes preparadas antes del despegue y una métrica de confiabilidad de misión.
 
-Please use ``soft'' (e.g., \verb|\eqref{Eq}|) cross references instead
-of ``hard'' references (e.g., \verb|(1)|). That will make it possible
-to combine sections, add equations, or change the order of figures or
-citations without having to go through the file line by line.
-
-Please don't use the \verb|{eqnarray}| equation environment. Use
-\verb|{align}| or \verb|{IEEEeqnarray}| instead. The \verb|{eqnarray}|
-environment leaves unsightly spaces around relation symbols.
-
-Please note that the \verb|{subequations}| environment in {\LaTeX}
-will increment the main equation counter even when there are no
-equation numbers displayed. If you forget that, you might write an
-article in which the equation numbers skip from (17) to (20), causing
-the copy editors to wonder if you've discovered a new method of
-counting.
-
-{\BibTeX} does not work by magic. It doesn't get the bibliographic
-data from thin air but from .bib files. If you use {\BibTeX} to produce a
-bibliography you must send the .bib files. 
-
-{\LaTeX} can't read your mind. If you assign the same label to a
-subsubsection and a table, you might find that Table I has been cross
-referenced as Table IV-B3. 
-
-{\LaTeX} does not have precognitive abilities. If you put a
-\verb|\label| command before the command that updates the counter it's
-supposed to be using, the label will pick up the last counter to be
-cross referenced instead. In particular, a \verb|\label| command
-should not go before the caption of a figure or a table.
-
-Do not use \verb|\nonumber| inside the \verb|{array}| environment. It
-will not stop equation numbers inside \verb|{array}| (there won't be
-any anyway) and it might stop a wanted equation number in the
-surrounding equation.
-
-\subsection{Some Common Mistakes}\label{SCM}
-\begin{itemize}
-\item The word ``data'' is plural, not singular.
-\item The subscript for the permeability of vacuum $\mu_{0}$, and other common scientific constants, is zero with subscript formatting, not a lowercase letter ``o''.
-\item In American English, commas, semicolons, periods, question and exclamation marks are located within quotation marks only when a complete thought or name is cited, such as a title or full quotation. When quotation marks are used, instead of a bold or italic typeface, to highlight a word or phrase, punctuation should appear outside of the quotation marks. A parenthetical phrase or statement at the end of a sentence is punctuated outside of the closing parenthesis (like this). (A parenthetical sentence is punctuated within the parentheses.)
-\item A graph within a graph is an ``inset'', not an ``insert''. The word alternatively is preferred to the word ``alternately'' (unless you really mean something that alternates).
-\item Do not use the word ``essentially'' to mean ``approximately'' or ``effectively''.
-\item In your paper title, if the words ``that uses'' can accurately replace the word ``using'', capitalize the ``u''; if not, keep using lower-cased.
-\item Be aware of the different meanings of the homophones ``affect'' and ``effect'', ``complement'' and ``compliment'', ``discreet'' and ``discrete'', ``principal'' and ``principle''.
-\item Do not confuse ``imply'' and ``infer''.
-\item The prefix ``non'' is not a word; it should be joined to the word it modifies, usually without a hyphen.
-\item There is no period after the ``et'' in the Latin abbreviation ``et al.''.
-\item The abbreviation ``i.e.'' means ``that is'', and the abbreviation ``e.g.'' means ``for example''.
-\end{itemize}
-An excellent style manual for science writers is \cite{b7}.
-
-\subsection{Authors and Affiliations}
-\textbf{The class file is designed for, but not limited to, six authors.} A 
-minimum of one author is required for all conference articles. Author names 
-should be listed starting from left to right and then moving down to the 
-next line. This is the author sequence that will be used in future citations 
-and by indexing services. Names should not be listed in columns nor group by 
-affiliation. Please keep your affiliations as succinct as possible (for 
-example, do not differentiate among departments of the same organization).
-
-\subsection{Identify the Headings}
-Headings, or heads, are organizational devices that guide the reader through 
-your paper. There are two types: component heads and text heads.
-
-Component heads identify the different components of your paper and are not 
-topically subordinate to each other. Examples include Acknowledgments and 
-References and, for these, the correct style to use is ``Heading 5''. Use 
-``figure caption'' for your Figure captions, and ``table head'' for your 
-table title. Run-in heads, such as ``Abstract'', will require you to apply a 
-style (in this case, italic) in addition to the style provided by the drop 
-down menu to differentiate the head from the text.
-
-Text heads organize the topics on a relational, hierarchical basis. For 
-example, the paper title is the primary text head because all subsequent 
-material relates and elaborates on this one topic. If there are two or more 
-sub-topics, the next level head (uppercase Roman numerals) should be used 
-and, conversely, if there are not at least two sub-topics, then no subheads 
-should be introduced.
-
-\subsection{Figures and Tables}
-\paragraph{Positioning Figures and Tables} Place figures and tables at the top and 
-bottom of columns. Avoid placing them in the middle of columns. Large 
-figures and tables may span across both columns. Figure captions should be 
-below the figures; table heads should appear above the tables. Insert 
-figures and tables after they are cited in the text. Use the abbreviation 
-``Fig.~\ref{fig}'', even at the beginning of a sentence.
-
-\begin{table}[htbp]
-\caption{Table Type Styles}
-\begin{center}
-\begin{tabular}{|c|c|c|c|}
-\hline
-\textbf{Table}&\multicolumn{3}{|c|}{\textbf{Table Column Head}} \\
-\cline{2-4} 
-\textbf{Head} & \textbf{\textit{Table column subhead}}& \textbf{\textit{Subhead}}& \textbf{\textit{Subhead}} \\
-\hline
-copy& More table copy$^{\mathrm{a}}$& &  \\
-\hline
-\multicolumn{4}{l}{$^{\mathrm{a}}$Sample of a Table footnote.}
+\begin{table}[t]
+\caption{Comparación con trabajos relacionados}
+\label{tab:sota}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Trabajo & \begin{tabular}[c]{@{}c@{}}Amenazas\\ al vuelo\end{tabular} & \begin{tabular}[c]{@{}c@{}}Amenazas\\ a la muestra\end{tabular} & \begin{tabular}[c]{@{}c@{}}Rutas\\ $k\geq 2$\end{tabular} & \begin{tabular}[c]{@{}c@{}}Métrica de\\ resiliencia\end{tabular} & \begin{tabular}[c]{@{}c@{}}Perfil\\ vertical\end{tabular} \\
+\midrule
+Yen~\cite{yen1971} & -- & -- & Sí & -- & -- \\
+Akgün et al.~\cite{akgun2000} & -- & -- & Sí & -- & -- \\
+Galle et al.~\cite{galle2021} & -- & Parcial & -- & -- & Sí \\
+Kosior et al.~\cite{kosior2024} & Sí & -- & Reactiva & -- & -- \\
+Este trabajo & Sí & Sí & Sí & Sí & Sí \\
+\bottomrule
 \end{tabular}
-\label{tab1}
-\end{center}
 \end{table}
 
-\begin{figure}[htbp]
-\centerline{\includegraphics{fig1.png}}
-\caption{Example of a figure caption.}
-\label{fig}
+\subsection{Fuentes de datos seleccionadas}
+Se privilegiaron fuentes abiertas, con acceso programático y resolución adecuada a una bahía de unos 20~km: red de vuelo, antenas y obstáculos de OSM~\cite{osm}; población por manzana del Censo 2017~\cite{ine2017}; relieve SRTM de 30~m~\cite{farr2007}; viento, niebla y humedad de Open-Meteo~\cite{openmeteo}; lluvia de MET Norway~\cite{metno}; incendios activos VIIRS de 375~m~\cite{schroeder2014}. Se usó SINCA~\cite{sinca} y no el reanálisis CAMS (unos 10~km) porque la pregunta es qué complementa a la red oficial, y ERA5~\cite{hersbach2020} para la capa de mezcla hora a hora.
+
+% =====================================================================
+\section{Problemática}\label{sec:problema}
+% =====================================================================
+Cuatro estudios primarios sostienen que la exposición en la bahía es dañina, heterogénea en el espacio y controlada por la estructura vertical de la atmósfera. Sánchez et~al.~\cite{sanchez1999} siguieron durante 66 días a 114 niños de 6 a 12 años del área industrial de Puchuncaví y asociaron los niveles de PM$_{10}$ y SO$_2$ con un aumento de 9~\% en la incidencia de sibilancias, y Varela et~al.~\cite{varela2020} asociaron los niveles de NO, NO$_2$, SO$_2$, O$_3$ y CH$_4$ con las hospitalizaciones en Quintero entre 2012 y 2018: los efectos ocurren a la escala de los episodios. Tapia-Gatica et~al.~\cite{tapiagatica2020} cuantificaron un gradiente espacial del riesgo por As, Cu, Pb y Zn en suelos alrededor del complejo Ventanas, que depende de la distancia y la dirección respecto de las fuentes. Gallardo et~al.~\cite{gallardo2002} mostraron que los episodios más severos de azufre en Chile central ocurren cuando las bajas costeras bajan la base de la inversión de subsidencia, y en la costa la capa límite marina es más somera~\cite{rahn2010}: si la inversión queda bajo la altura efectiva de las chimeneas, la pluma viaja sobre ella sin llegar a las estaciones.
+
+Los datos de 2024--2025 son consistentes con ambos vacíos de la red fija (17\,544 horas de ERA5 y unas 17\,000 por estación de SINCA). En la horizontal, la correlación horaria del SO$_2$ entre pares de estaciones decae con una longitud de 3,7~km ($r=e^{-d/\ell}$, ajustada sobre a lo sumo 36 pares y sin intervalo), menor que la distancia mediana entre estaciones (6,3~km), y en el 37~\% de los episodios (hora en que el máximo de la red supera su percentil 99) a lo sumo una estación supera su propio percentil 95. En la vertical, la capa de mezcla tiene mediana de 180~m y queda bajo la chimenea activa más alta (140~m) el 42~\% de las horas. Hay entonces altura y espacio entre estaciones sin observar, y cubrirlos con un UAV exige rutas que entreguen la muestra pese a amenazas que pueden impedirla o sesgarla.
+
+% =====================================================================
+\section{Hipótesis y objetivos}\label{sec:hipotesis}
+% =====================================================================
+Bajo el modelo de falla supuesto, dentro del alcance máximo adoptado y del límite de altura de 120~m de la DAN~151~\cite{dgac2024dan151}:
+
+\textbf{H1 (información de bloqueos).} Excluir del grafo las aristas con restricciones duras conocidas aumenta la tasa de misiones con muestra válida frente al camino mínimo por distancia.
+
+\textbf{H2 (redundancia).} Con las mismas restricciones, disponer de una ruta de respaldo la aumenta frente a una ruta única, también con conmutación reactiva.
+
+\textbf{H3 (selección).} Elegir el respaldo por la confiabilidad del par la aumenta frente a penalizar la ruta primaria y resolver de nuevo.
+
+\textbf{Criterio de aceptación.} Sobre la distribución de incendios aleatorios, la diferencia pareada media debe superar el umbral de relevancia práctica de 1 punto porcentual (Sección~\ref{sec:mc}) y su intervalo de confianza de 95~\% debe excluir el cero; si sólo la media supera el umbral, la hipótesis se cumple por poco. Los tres escenarios fijos describen en qué condiciones aparece cada efecto.
+
+\textbf{Objetivo general.} Diseñar y evaluar, de forma computacional, un planificador SIG de rutas de UAV para el muestreo atmosférico en Quintero--Puchuncaví que maximice la probabilidad modelada de obtener una muestra válida. \textbf{Específicos:} (i) integrar datos territoriales chilenos y amenazas en un grafo de vuelo con un modelo de falla; (ii) comparar cuatro técnicas y líneas base con las mismas restricciones; (iii) atribuir la ganancia a cada decisión con un diseño factorial y escenarios aleatorios; (iv) verificar numéricamente la métrica analítica de confiabilidad.
+
+% =====================================================================
+\section{Metodología}\label{sec:metodo}
+% =====================================================================
+\subsection{Área de estudio, plataforma y misión}
+El área cubre la bahía entre el Aeródromo de Quintero, base de despegue, y las ocho estaciones SINCA con nodo en la red. La plataforma es un DJI Matrice 350~RTK, elegido por su carga útil de 2,7~kg, su protección IP55 y su tolerancia a vientos de 12~m/s~\cite{dji2024m350}; su autonomía de ficha de 55~min, con 20~\% de reserva, deja 44~min útiles. La \emph{misión} es: despegue en la base, tránsito de ida, perfil vertical de muestreo en el destino y regreso por la misma ruta; tiene \emph{muestra válida} si el tránsito y el perfil se completan sin una amenaza que la impida o la sesgue y el UAV regresa. Se simula la disponibilidad de la ruta bajo amenazas persistentes, con el perfil y el retorno presupuestados en tiempo y distancia. El alcance de ida es $\Lmax=10{,}5$~km: a 15~m/s, 44~min permiten unos 19~km de ida, y $\Lmax$ reserva cerca de la mitad del tiempo para el perfil, el ascenso del terreno, el viento y un desvío por la ruta de respaldo. La cota de tránsito es $z=\min(120~\text{m},\,0{,}8\,h_{\text{mix}})$, el límite de la DAN~151~\cite{dgac2024dan151} con margen bajo la capa de mezcla $h_{\text{mix}}$.
+
+El consumo se aproxima por tiempo: $t=2L/v_c+t_{\text{perfil}}+(A^{+}+A^{-})/v_a\le 44$~min, con $v_c=15$~m/s, $t_{\text{perfil}}$ el tiempo de los niveles de medición y $A^{+}$, $A^{-}$ el ascenso y el descenso acumulados del terreno en la ida (en el regreso se asciende lo que la ida descendió). El UAV vuela a cota constante sobre el suelo, el desnivel se toma entre nodos consecutivos y $v_a=3$~m/s convierte el ascenso en tiempo equivalente.
+
+\textbf{Perfil de muestreo.} En el destino el UAV desciende sin medir y mide en ascenso, donde la estela del rotor sesga menos~\cite{hedworth2022}, con 60~s por nivel ($>5\tau$, $\tau\approx 8$~s~\cite{karbach2022}). Los niveles se eligieron con un modelo gaussiano de pluma (dispersión de Briggs~\cite{briggs1973}, reflexión en el suelo y en la capa de mezcla~\cite{seinfeld2016}) sobre las cinco chimeneas activas y la meteorología horaria de 2024--2025: de los 12\,448 casos estación-hora con pluma en la columna de 0 a 120~m, la estación de superficie alcanza el 50~\% del máximo modelado en el 57,7~\%; sólo la cota de 120~m, en el 90,3~\% con 2,3~\% de la autonomía; dos niveles (60 y 120~m), en el 99,2~\% con 6,1~\%; tres niveles (40, 80 y 120~m), en el 100~\% con 8,8~\%. Se adoptaron tres niveles: el tercero cuesta 2,7 puntos de autonomía y cubre los casos restantes. Según el modelo de pluma, la respuesta a ``¿a qué altura medir?'' es, entonces, en toda la columna permitida y no sólo en la cota de tránsito.
+
+\subsection{Arquitectura y datos}
+La Fig.~\ref{fig:arq} resume el sistema. Cada capa tiene un script que consulta la API y la transforma a GeoJSON documentado campo a campo, y otro que la carga en PostgreSQL~16 con PostGIS~\cite{postgis} y pgRouting~\cite{pgrouting}, en contenedores Docker con versiones fijas. El modelo tiene diez tablas: el grafo (\texttt{infra\_node}, \texttt{infra\_edge}, en el formato de \texttt{pgr\_dijkstra}), seis de metadatos (mediciones SINCA, relieve, manzanas censales, antenas, obstáculos y zonas urbanas), \texttt{threat\_event}, con una marca \texttt{simulated} que distingue los focos simulados de los observados, y \texttt{data\_source}, con el origen y la fecha de cada capa. El motor de ruteo, fallas y Monte Carlo está escrito en JavaScript sin dependencias del navegador, de modo que la plataforma web y los experimentos ejecutan el mismo código.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\scriptsize,
+  caja/.style={draw, rounded corners=1.5pt, align=center, inner sep=2pt, minimum height=9mm, text width=#1},
+  flecha/.style={-{Stealth[length=1.6mm]}, thick}]
+\node[caja=21mm, fill=blue!6]   (api) at (0,0)      {APIs abiertas\\ OSM, INE, SINCA, SRTM, Open-Meteo, MET Norway, FIRMS};
+\node[caja=19mm]                (etl) at (2.85,0)   {ETL Python\\ $\rightarrow$ GeoJSON\\ documentado};
+\node[caja=21mm, fill=green!6]  (db)  at (5.75,0)   {PostgreSQL 16\\ PostGIS +\\ pgRouting (Docker)};
+\node[caja=21mm]                (web) at (0,-1.75)  {Plataforma web\\ mapa, rutas, $R$,\\ perfil vertical};
+\node[caja=19mm, fill=orange!8] (mot) at (2.85,-1.75) {Motor JS\\ $\lambda(e)$, $W(e)$, T1--T4,\\ Monte Carlo};
+\node[caja=21mm]                (exp) at (5.75,-1.75) {Experimentos\\ y auditoría\\ de cifras};
+\draw[flecha] (api) -- (etl);
+\draw[flecha] (etl) -- (db);
+\draw[flecha] (etl) -- node[right, font=\tiny, align=left] {GeoJSON +\\ \texttt{parametros.json}} (mot);
+\draw[flecha] (mot) -- (web);
+\draw[flecha] (mot) -- (exp);
+\draw[{Stealth[length=1.4mm]}-{Stealth[length=1.4mm]}, dashed] (db) -- node[right, font=\tiny, align=left] {verificación\\ \texttt{pgr\_dijkstra}} (exp);
+\end{tikzpicture}
+\caption{Arquitectura. Las capas abiertas se transforman a GeoJSON documentado y se cargan en PostGIS/pgRouting; el mismo motor JavaScript, con todos los parámetros en un único archivo, alimenta la plataforma web y los experimentos, cuyas rutas se verifican contra \texttt{pgr\_dijkstra}.}
+\label{fig:arq}
 \end{figure}
 
-Figure Labels: Use 8 point Times New Roman for Figure labels. Use words 
-rather than symbols or abbreviations when writing Figure axis labels to 
-avoid confusing the reader. As an example, write the quantity 
-``Magnetization'', or ``Magnetization, M'', not just ``M''. If including 
-units in the label, present them within parentheses. Do not label axes only 
-with units. In the example, write ``Magnetization (A/m)'' or ``Magnetization 
-\{A[m(1)]\}'', not just ``A/m''. Do not label axes with a ratio of 
-quantities and units. For example, write ``Temperature (K)'', not 
-``Temperature/K''.
+\subsection{Construcción del grafo de vuelo}
+El grafo $G=(V,E)$ representa los corredores del UAV. Sus 273 nodos son la base, las 8 estaciones SINCA, 32 fuentes emisoras, 43 receptores sensibles (salud y educación) y 189 puntos de referencia de OpenStreetMap. Cada nodo se une con sus $k=4$ vecinos más cercanos y, si quedan componentes aislados, con la arista más corta entre ellos (\emph{union-find}): 718 aristas de mediana 205~m y máximo 2,98~km, con largo por haversine. Cuatro vecinos dan al menos dos salidas por nodo antes de aplicar bloqueos, condición mínima para que existan alternativas, sin aristas largas; la Sección~\ref{sec:sens} repite los experimentos con $k=3$, 5 y 6.
 
-\section*{Acknowledgment}
+\subsection{Modelo de falla de misión}
+Una misión pierde la muestra si el UAV no completa el recorrido y el perfil o si las condiciones la sesgan. Cada amenaza es un estado \emph{persistente} de la arista durante la misión (el foco de incendio, la niebla o la sombra de enlace no cambian entre la ida y el regreso), de modo que cada arista se evalúa una vez por escenario. Cada arista $e$ de largo $L_{\text{km}}(e)$ recibe un índice de tasa de falla por kilómetro
+\begin{equation}
+\lambda(e)=\lambda_{\text{base}}+\sum_{f\in\mathcal{F}}\lambda_f\,\phi_f(e),
+\label{eq:lambda}
+\end{equation}
+donde $\phi_f(e)\in[0,1]$ es la fracción del largo expuesta al factor $f$, calculada con subtramos de 50~m. Con tasa constante~\cite{billinton1992},
+\begin{equation}
+P_{\text{falla}}(e)=1-\exp\!\big(-\lambda(e)\,L_{\text{km}}(e)\big).
+\label{eq:pfalla}
+\end{equation}
+Las amenazas se agrupan por su efecto sobre la muestra. \emph{Impiden obtenerla} el incendio, la densidad urbana (riesgo a terceros que obliga a abortar), la sombra de enlace C2 y el viento en contra; \emph{la sesgan} la humedad relativa sobre 85~\% y la llovizna. Las condiciones que hacen inviable la muestra son restricciones duras que bloquean la arista: foco de incendio, ráfaga sobre 12~m/s, visibilidad bajo 1000~m (la DAN~151 exige línea de vista), obstáculos sobre la cota y lluvia sobre 0,1~mm/h, que lava el SO$_2$ soluble~\cite{seinfeld2016}. El humo, el viento en contra, la llovizna, la humedad, la densidad urbana (sobre 2500~hab/km$^2$) y la falta de enlace (a más de 3~km de una antena) son restricciones blandas que encarecen la arista. Un obstáculo bloquea la arista si su altura más 20~m supera la cota $z$; cuando el obstáculo es el propio nodo extremo, el UAV lo rodea a 50~m y se suma ese arco al largo. La Tabla~\ref{tab:param} justifica cada parámetro; las tasas $\lambda_f$ son ordinales por severidad relativa, porque no hay valores publicados para este contexto.
 
-The preferred spelling of the word ``acknowledgment'' in America is without 
-an ``e'' after the ``g''. Avoid the stilted expression ``one of us (R. B. 
-G.) thanks $\ldots$''. Instead, try ``R. B. G. thanks$\ldots$''. Put sponsor 
-acknowledgments in the unnumbered footnote on the first page.
+\begin{table}[t]
+\caption{Parámetros del modelo y su justificación}
+\label{tab:param}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}p{2.1cm}p{1.75cm}p{4.1cm}@{}}
+\toprule
+Parámetro & Valor & Justificación \\
+\midrule
+Autonomía; $\Lmax$ & 44~min; 10,5~km & 55~min de ficha~\cite{dji2024m350} menos 20~\% de reserva; $\Lmax$: ver texto \\
+Viento máx.; visibilidad & 12~m/s; 1000~m & Límite del fabricante~\cite{dji2024m350}; vuelo con línea de vista~\cite{dgac2024dan151} \\
+Cota $z$ & $\le 120$~m & DAN 151~\cite{dgac2024dan151}; margen $0{,}8\,h_{\text{mix}}$ \\
+Lluvia; humedad & 0,1~mm/h; 85~\% & Lavado del SO$_2$~\cite{seinfeld2016}; sesgo de sensores~\cite{pang2018,crilley2018} \\
+Densidad urbana & 2500 hab/km$^2$ & Riesgo en tierra~\cite{jarus2024sora} \\
+Hover por nivel; $v_a$ & 60~s; 3~m/s & $>5\tau$ con $\tau\approx 8$~s~\cite{karbach2022}; ascenso conservador \\
+Perfil vertical & 40/80/120~m & Medición en ascenso~\cite{hedworth2022}; captura de la pluma (texto) \\
+$\lambda_{\text{base}}$ & 0,005~km$^{-1}$ & Conservador; el hardware aporta $\approx 6\!\times\!10^{-7}$~km$^{-1}$~\cite{petritoli2018} \\
+Otros $\lambda_f$ & 0,03--5,0 & Ordinales: incendio 5,0; urbana 0,08; viento 0,04; C2, humedad y lluvia 0,03 \\
+$\beta$ & 20\,000~m & Codo de la curva largo--confiabilidad (Sec.~\ref{sec:sens}) \\
+IPM: $M$, $p$, $\tau_c$ & 30; 4; 30~\% & Candidatas distintas; Sec.~\ref{sec:sens} \\
+Buffer; Monte Carlo & 200~m; $N=20\,000$ & Escala de $\sigma_y$~\cite{briggs1973}; IC 95~\% de $\pm0{,}6$ puntos~\cite{wilson1927} \\
+\bottomrule
+\end{tabular}
+\end{table}
 
-\section*{References}
+\subsection{Costo de las aristas y técnicas de ruteo}
+La técnica multicriterio minimiza
+\begin{equation}
+W(e)=\max\!\big\{L(e)+\beta\,\lambda(e)\,L_{\text{km}}(e)-B(e),\;0{,}1\,L(e)\big\},
+\label{eq:W}
+\end{equation}
+donde $L(e)$ es el largo en metros, $\beta$ convierte la exposición $\lambda L_{\text{km}}$ en metros equivalentes y $B(e)=200$~m bonifica las aristas dentro de un cono de $\pm 30^\circ$ y 4~km a sotavento de una fuente emisora, donde la muestra es más informativa. La cota $0{,}1\,L(e)$ mantiene costos positivos, requisito de Dijkstra. Elegir y evaluar con el mismo $\lambda$ evita usar un peso para decidir y otro para medir. Con $\beta=1000$ una unidad de exposición equivale a 1~km de vuelo y el riesgo casi no influye; $\beta=20\,000$ es el punto desde el cual la confiabilidad media deja de crecer (Sección~\ref{sec:sens}).
 
-Please number citations consecutively within brackets \cite{b1}. The 
-sentence punctuation follows the bracket \cite{b2}. Refer simply to the reference 
-number, as in \cite{b3}---do not use ``Ref. \cite{b3}'' or ``reference \cite{b3}'' except at 
-the beginning of a sentence: ``Reference \cite{b3} was the first $\ldots$''
+\textbf{T1, Dijkstra por distancia ($k=2$).} Línea base sin información de amenazas: $P_1$ es el camino mínimo por largo y $P_2$ el camino mínimo tras multiplicar por 4 el costo de las aristas de $P_1$, igual que con \texttt{pgr\_dijkstra} en la base de datos. Para atribuir la ganancia se agregan líneas base con las mismas restricciones duras que T4: \textbf{T1h}, distancia con aristas bloqueadas excluidas, y \textbf{T3k2}, el costo $W$ con una penalización ($\times 4$) de $P_1$; y sus versiones de una sola ruta, T1h-k1 y T3-k1.
+\textbf{T2, MILP.} Minimiza $\sum W_{ij}x_{ij}$ con conservación de flujo, $\sum L_{ij}x_{ij}\le\Lmax$, bloqueos y eliminación de subciclos de Miller--Tucker--Zemlin~\cite{mtz1960}, resuelto con HiGHS~\cite{huangfu2018} en menos de 1~s; certifica la optimalidad de $W$ y la inexistencia de ruta con $L\le\Lmax$.
+\textbf{T3, Dijkstra multicriterio.} Camino mínimo sobre $W(e)$ sin aristas bloqueadas.
+\textbf{T4, rutas disímiles con selección por confiabilidad.} Adapta a Akgün et~al.~\cite{akgun2000} con el Algoritmo~\ref{alg:t4}: genera $M=30$ candidatas con IPM~\cite{johnson1992}, toma la de menor $W$ como $P_1$ y, entre las alternativas con $L\le\Lmax$ y $W\le(1+\tau_c)W(P_1)$, elige como $P_2$ la que maximiza la confiabilidad del par (ec.~\eqref{eq:Rpar}). La disimilitud de buffers de 200~m desempata.
 
-Number footnotes separately in superscripts. Place the actual footnote at 
-the bottom of the column in which it was cited. Do not put footnotes in the 
-abstract or reference list. Use letters for table footnotes.
+\begin{algorithm}[t]
+\caption{T4 y regla de conmutación reactiva}
+\label{alg:t4}
+\footnotesize
+\begin{algorithmic}[1]
+\REQUIRE $G$, $W$, origen $o$, destino $d$, $\Lmax$, $M$, $p$, $\tau_c$
+\ENSURE Par $(P_1,P_2)$ o ruta única $P_1$; resultado del vuelo
+\STATE $\mathcal{C}\leftarrow\emptyset$; $W'\leftarrow W$; excluir aristas bloqueadas de $G$
+\FOR{$m=1$ \TO $M$}
+\STATE $P\leftarrow$ Dijkstra$(G,W',o,d)$; $\mathcal{C}\leftarrow\mathcal{C}\cup\{P\}$
+\STATE $W'(e)\leftarrow p\,W'(e)$ para toda $e\in P$
+\ENDFOR
+\STATE $P_1\leftarrow\arg\min\{W(P): P\in\mathcal{C},\,L(P)\le\Lmax\}$
+\STATE $\mathcal{A}\leftarrow\{P\in\mathcal{C}\setminus\{P_1\}: L(P)\le\Lmax,\ W(P)\le(1+\tau_c)W(P_1)\}$
+\STATE \textbf{si} $\mathcal{A}=\emptyset$ \textbf{devolver} $P_1$
+\STATE $P_2\leftarrow\arg\max_{P\in\mathcal{A}} R(P_1,P)$ \hfill (desempate: $D_{\text{buf}}$)
+\STATE \textit{Vuelo:} $v\leftarrow$ primer nodo donde $P_2$ se separa de $P_1$
+\STATE recorrer $P_1$; al llegar a la primera arista caída $e$:
+\STATE \quad \textbf{si} $e$ está antes de $v$ \textbf{devolver} falla
+\STATE \quad $x\leftarrow$ distancia recorrida desde $v$
+\STATE \quad \textbf{si} $L(P_2)+2x>\Lmax$ \textbf{devolver} falla \hfill (no retorno)
+\STATE \quad volver a $v$ y seguir $P_2$; \textbf{si} alguna arista de $P_2$ cae \textbf{devolver} falla
+\STATE \textbf{devolver} éxito
+\end{algorithmic}
+\end{algorithm}
 
-Unless there are six authors or more give all authors' names; do not use 
-``et al.''. Papers that have not been published, even if they have been 
-submitted for publication, should be cited as ``unpublished'' \cite{b4}. Papers 
-that have been accepted for publication should be cited as ``in press'' \cite{b5}. 
-Capitalize only the first word in a paper title, except for proper nouns and 
-element symbols.
+\textbf{Conmutación.} Se despega por $P_1$. La política \emph{ideal} conmuta a $P_2$ con información perfecta antes del despegue; la \emph{reactiva} (Algoritmo~\ref{alg:t4}, líneas 10--16) descubre la arista caída al llegar a ella y sólo puede volver al nodo de divergencia si $L(P_2)+2x\le\Lmax$, de modo que el punto de no retorno es $x=(\Lmax-L(P_2))/2$. La reactiva supone fallas observables y no destructivas, como un bloqueo estático (niebla, foco). Los tramos compartidos después de la primera divergencia se tratan como comunes.
 
-For papers published in translation journals, please give the English 
-citation first, followed by the original foreign-language citation \cite{b6}.
+\subsection{Métrica de confiabilidad modelada}
+La confiabilidad de una ruta es la probabilidad, bajo el modelo, de que todas sus aristas sobrevivan:
+\begin{equation}
+R(P)=\prod_{e\in P}S(e),\quad S(e)=\begin{cases}0 & e\ \text{bloqueada},\\ e^{-\lambda(e)L_{\text{km}}(e)} & \text{en otro caso,}\end{cases}
+\label{eq:R}
+\end{equation}
+y sin bloqueos $R(P)=R_{\text{vuelo}}(P)\,R_{\text{muestra}}(P)$, factorización que separa las amenazas que impiden la muestra de las que la sesgan. Una ruta inexistente o fuera de $\Lmax$ cuenta como misión fallida. Para un par con tramo común $E_C$ y tramos exclusivos $E_1$ y $E_2$, bajo conmutación ideal~\cite{billinton1992}
+\begin{equation}
+R(P_1,P_2)=S(E_C)\,\big[1-(1-S(E_1))(1-S(E_2))\big],
+\label{eq:Rpar}
+\end{equation}
+con $S(E)=\prod_{e\in E}S(e)$. Una alternativa fuera de $\Lmax$ no aporta redundancia: $R(P_1,P_2)=R(P_1)$. El diferencial $\Delta R$ compara dos planes par contra par.
 
-\begin{thebibliography}{00}
-\bibitem{b1} G. Eason, B. Noble, and I. N. Sneddon, ``On certain integrals of Lipschitz-Hankel type involving products of Bessel functions,'' Phil. Trans. Roy. Soc. London, vol. A247, pp. 529--551, April 1955.
-\bibitem{b2} J. Clerk Maxwell, A Treatise on Electricity and Magnetism, 3rd ed., vol. 2. Oxford: Clarendon, 1892, pp.68--73.
-\bibitem{b3} I. S. Jacobs and C. P. Bean, ``Fine particles, thin films and exchange anisotropy,'' in Magnetism, vol. III, G. T. Rado and H. Suhl, Eds. New York: Academic, 1963, pp. 271--350.
-\bibitem{b4} K. Elissa, ``Title of paper if known,'' unpublished.
-\bibitem{b5} R. Nicole, ``Title of paper with only first word capitalized,'' J. Name Stand. Abbrev., in press.
-\bibitem{b6} Y. Yorozu, M. Hirano, K. Oka, and Y. Tagawa, ``Electron spectroscopy studies on magneto-optical media and plastic substrate interface,'' IEEE Transl. J. Magn. Japan, vol. 2, pp. 740--741, August 1987 [Digests 9th Annual Conf. Magnetics Japan, p. 301, 1982].
-\bibitem{b7} M. Young, The Technical Writer's Handbook. Mill Valley, CA: University Science, 1989.
-\end{thebibliography}
-\vspace{12pt}
-\color{red}
-IEEE conference templates contain guidance text for composing and formatting conference papers. Please ensure that all template text is removed from your conference paper prior to submission to the conference. Failure to remove the template text from your paper may result in your paper not being published.
+\subsection{Simulación de Monte Carlo y escenarios}\label{sec:mc}
+En cada escenario simulado cada arista falla con probabilidad $P_{\text{falla}}(e)$, y las bloqueadas fallan siempre; con independencia, la simulación verifica numéricamente las ecs.~\eqref{eq:R} y~\eqref{eq:Rpar}. Como las amenazas reales están correlacionadas en el espacio, la variante \emph{zonal}, usada en todas las comparaciones, agrega en cada escenario un evento circular de radio 180, 450 o 1000~m en una ubicación uniforme, desconocido para el planificador. Todas las técnicas usan los mismos sorteos (semilla fija, $N=20\,000$, intervalos de Wilson~\cite{wilson1927}). La tasa agregada es el promedio sobre las ocho estaciones, con la estación sin ruta volable como fallida. Las diferencias entre técnicas se calculan escenario a escenario, y su error estándar combina las varianzas pareadas de las estaciones, simuladas por separado.
 
+\textbf{Relevancia práctica.} Con $N=20\,000$, diferencias de 0,2 puntos resultan estadísticamente distinguibles sin importar en la operación. Se fija un umbral de 1 punto porcentual: es mayor que la semiamplitud del intervalo de una estación ($\pm0{,}6$ puntos) y equivale a menos de una misión de diferencia en una campaña de 50 vuelos. Diferencias menores se reportan como equivalentes en la práctica.
+
+\textbf{Escenarios.} \emph{Nominal}, sólo con capas estáticas; \emph{observado}, con las amenazas descargadas, que incluyen niebla en la mitad del área; y \emph{contingencia}, un incendio simulado en el istmo de Quintero (exclusión de 180~m y humo hasta 300~m) que corta el corredor más corto hacia el norte. Como un único foco puede favorecer a una técnica, el experimento principal repite la contingencia con \FocosTotal{} focos sorteados de manera uniforme en el rectángulo que contiene los nodos, con el mismo radio y el resto del escenario sin cambios; se analizan los \FocosActivos{} focos que bloquean al menos una arista, con $N=2000$ por foco. La métrica, los contrastes y el umbral se fijaron en el script antes de correrlo.
+
+\subsection{Implementación y reproducibilidad}
+Los parámetros residen en un único archivo de configuración. Las 16 rutas de T1 (ocho estaciones, $k=1$ y $k=2$) son idénticas, arista por arista, a las de \texttt{pgr\_dijkstra} en PostgreSQL. Hay 32 pruebas automáticas (fórmulas, bloqueos en el tramo común y en el exclusivo, conmutación, MILP y Monte Carlo) y un script que recalcula cada cifra del texto desde los archivos de resultados. Código, datos y resultados: \url{https://github.com/benjamin09111/redes_udp}.
+
+% =====================================================================
+\section{Desarrollo y resultados}\label{sec:resultados}
+% =====================================================================
+\subsection{Plataforma y caso de demostración}
+En la plataforma web (Fig.~\ref{fig:mapa}) el usuario elige origen y destino, activa o desactiva amenazas, fija $\Lmax$ y $\beta$, y obtiene las cuatro rutas con su confiabilidad, su éxito simulado y el perfil vertical.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.8\columnwidth]{figuras/fig_mapa_rutas.png}\\[1mm]
+{\scriptsize
+\tikz{\draw[red!75!black, very thick, dashed] (0,0)--(0.45,0);}~T1 (distancia)\quad
+\tikz{\draw[violet, very thick] (0,0)--(0.45,0);}~T2 = T3 = $P_1$ de T4\quad
+\tikz{\draw[violet!60, very thick, dashed] (0,0)--(0.45,0);}~$P_2$ de T4\\
+\tikz{\fill[red!70!black] (0,0) circle (0.9mm); \draw[red, dashed] (0,0) circle (1.6mm);}~Incendio (exclusión 180~m, humo 300~m)\quad
+\tikz{\fill[violet] (0,0) -- (0.1,0.1) -- (0.2,0) -- (0.1,-0.1) -- cycle;}~Base \quad
+\tikz{\fill[red!80!black] (0,0) circle (1.1mm);}~La Greda}
+\caption{Caso de demostración: base hacia la estación La Greda con un incendio en el istmo. T1 cruza el foco; la alternativa de T4 se separa de la primaria cerca de la base. Las bandas son los buffers de 200~m.}
+\label{fig:mapa}
+\end{figure}
+
+La Tabla~\ref{tab:demo} resume el caso. T1 elige el camino más corto (6,82~km), que cruza el foco y falla en todos los escenarios. Las técnicas que conocen el bloqueo rodean el foco con 8,82~km y entregan la muestra en el 83,6~\% de los escenarios. T4 agrega una alternativa de 10,35~km que comparte 0,74~km con la primaria: con conmutación ideal la confiabilidad del par sube a 0,940 y el éxito a 93,9~\%, con conmutación en el 10,3~\% de los escenarios. La comparación informativa es contra T1h, que con la misma información de bloqueos y dos rutas logra $R=0{,}940$: $\Delta R(\text{T4}-\text{T1h})=-0{,}0002$. El punto de no retorno es de 75~m, así que con la política reactiva el éxito de T4 cae a 83,8~\%: casi nunca queda presupuesto para volver y rodear. La ruta primaria usa el 55~\% de la autonomía útil, con 1,8 puntos por el ascenso del terreno.
+
+\begin{table}[t]
+\caption{Caso de demostración: base a La Greda con incendio en el istmo}
+\label{tab:demo}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Técnica & $L_1$ (km) & Estado & $R$ & Éxito ideal [IC 95~\%] & React. \\
+\midrule
+T1 & 6,82 & Bloqueo & 0 & 0,000 [0,000--0,0002] & 0,000 \\
+T1h & 8,81 & Factible & 0,940 & 0,940 [0,937--0,943] & 0,835 \\
+T2 = T3 & 8,82 & Factible & 0,834 & 0,836 [0,831--0,841] & 0,836 \\
+T4 & 8,82 & Factible & 0,940 & 0,939 [0,936--0,942] & 0,838 \\
+\bottomrule
+\end{tabular}
+\par\vspace{0.6mm}\parbox{\columnwidth}{\scriptsize $R$ de T1, T1h y T4: del par (ec.~\eqref{eq:Rpar}). Éxito con fallas independientes. React.: política reactiva.}
+\end{table}
+
+\subsection{Comparación en las ocho estaciones}
+La Tabla~\ref{tab:esc} resume la tasa de misiones con muestra válida bajo Monte Carlo zonal. T2 coincidió con T3 en las 24 combinaciones de escenario y estación; su aporte fue certificar el óptimo de $W$ y que Puchuncaví (14,7~km) y, con incendio, Campiche no tienen ruta con $L\le\Lmax$. En el escenario observado, la niebla deja sin ruta volable dos estaciones para todas las técnicas.
+
+\begin{table}[t]
+\caption{Tasa de misiones con muestra válida sobre las ocho estaciones (MC zonal): ideal/reactiva}
+\label{tab:esc}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Escenario & T1 & T1h & T3k2 & T4 \\
+\midrule
+Nominal & 0,790/0,767 & 0,790/0,767 & 0,792/0,769 & 0,792/0,768 \\
+Observado & 0,675/0,641 & 0,675/0,641 & 0,676/0,641 & 0,671/0,637 \\
+Contingencia & 0,485/0,485 & 0,684/0,671 & 0,684/0,672 & 0,682/0,669 \\
+\bottomrule
+\end{tabular}
+\par\vspace{0.6mm}\parbox{\columnwidth}{\scriptsize Una estación sin ruta volable cuenta como misión fallida. T1h y T3k2: mismas restricciones duras que T4.}
+\end{table}
+
+En contingencia, T4 supera a T1 por $+0{,}197$ (IC 95~\% $[0{,}196;\,0{,}198]$) con conmutación ideal y $+0{,}184$ $[0{,}183;\,0{,}186]$ con la reactiva, pero queda $-0{,}002$ $[-0{,}003;\,-0{,}001]$ bajo T1h y $-0{,}003$ $[-0{,}003;\,-0{,}002]$ bajo T3k2. Sin amenazas en el corredor, T4 difiere de T1 en $+0{,}0015$ $[0{,}0009;\,0{,}0022]$ (nominal) y $-0{,}0037$ $[-0{,}0046;\,-0{,}0028]$ (observado), ambas bajo el umbral práctico. El diseño factorial separa los efectos. La información de bloqueos (T1h frente a T1) aporta $+0{,}199$ en contingencia y 0 sin amenazas en el corredor. La redundancia aporta en todos los escenarios: T3k2 supera a T3-k1 por $+0{,}030$ (ideal) y $+0{,}018$ (reactiva) en contingencia, $+0{,}043$ y $+0{,}019$ en nominal, y $+0{,}089$ y $+0{,}054$ en observado; con distancia, T1h supera a T1h-k1 por $+0{,}034$ y $+0{,}022$ en contingencia, $+0{,}050$ y $+0{,}026$ en nominal, y $+0{,}092$ y $+0{,}058$ en observado. El costo blando aporta a lo sumo 0,2 puntos y la selección por confiabilidad resta hasta 0,5 puntos. El criterio original de Akgün et~al., máxima disimilitud de buffers, logra 0,789 en nominal y 0,657 en observado, frente a 0,792 y 0,671 con la confiabilidad del par: los corredores se separan sólo cerca del destino y el tramo común domina la exposición.
+
+\subsection{Incendios en ubicaciones aleatorias}
+La Tabla~\ref{tab:aleat} resume los \FocosActivos{} focos que bloquean al menos una arista. El foco del caso de demostración es un extremo: su efecto de información de bloqueos (\BloqFijo{} puntos) cae en el percentil \BloqPercFijo{} de la distribución. En el foco típico el incendio no toca el corredor más corto y conocerlo no cambia la ruta (mediana 0; Fig.~\ref{fig:focos}); en promedio aporta \BloqMedia{} puntos, y supera el umbral práctico sólo en el \BloqFracGana{} de los focos, los que cortan un corredor, donde llega a \BloqPnf{} puntos (P95). La redundancia aporta en el 99--100~\% de los focos, porque protege también contra los eventos zonales que el planificador no conoce: con conmutación reactiva suma \RedReacW{} puntos con costo $W$ y \RedReacDist{} con distancia. En esta última fila la media supera al P95 porque el 5~\% de los focos, los que cortan el corredor y dejan sin alternativa a la ruta única, gana entre 9 y 22 puntos. La selección por confiabilidad queda en \SelMedia{} puntos, sin superar el umbral en ningún foco.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\columnwidth]{figuras/fig_focos.pdf}
+\caption{Efecto de conocer el bloqueo (T1h$-$T1, éxito sobre ocho estaciones) para cada uno de los \FocosTotal{} incendios aleatorios. Los efectos grandes se concentran en el istmo, por donde pasa el corredor más corto hacia el norte, y allí está el foco del caso de demostración; la mayoría de los focos activos no cambia el resultado.}
+\label{fig:focos}
+\end{figure}
+
+\begin{table}[t]
+\caption{Contrastes pareados sobre \FocosActivos{} incendios aleatorios (MC zonal, 8 estaciones, puntos porcentuales)}
+\label{tab:aleat}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.2pt}
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+Efecto & Pol. & Media [IC 95~\%] & P5 / P50 / P95 & $>$+1 & Fijo \\
+\midrule
+\FilasAleatorio
+\bottomrule
+\end{tabular}
+\par\vspace{0.6mm}\parbox{\columnwidth}{\scriptsize Bloqueos: T1h$-$T1. Redund.: T1h$-$T1h-k1 (distancia) y T3k2$-$T3-k1 (costo $W$). Selección: T4$-$T3k2. Pol.: política ideal (I) o reactiva (R). $>$+1: fracción de focos con una ganancia sobre el umbral práctico. Fijo: foco del caso de demostración. La media puede superar al P95 cuando pocos focos tienen efectos grandes.}
+\end{table}
+
+\textbf{Verificación numérica.} En los 74 casos con ruta factible, la confiabilidad analítica (ecs.~\eqref{eq:R} y~\eqref{eq:Rpar}) difiere de la tasa simulada con fallas independientes en 0,0012 en promedio (máximo 0,0061) y cae en el intervalo de 95~\% en 68 casos (92~\%); se excluyen 6 rutas bloqueadas, donde ambas valen 0.
+
+\textbf{Amenazas a la muestra.} En el escenario observado, las amenazas que sesgan la muestra (humedad y llovizna) explican, con las tasas supuestas, en promedio el \PctMuestra{} del índice de falla de las rutas primarias de T3 ($-\ln R_{\text{muestra}}$ frente a $-\ln R$; \PctMuestraRango{} según la estación): $1-R_{\text{muestra}}$ promedia \FallaMuestra{}, frente a \FallaTotal{} de falla total. En nominal y contingencia, sin humedad ni llovizna activas, su peso es nulo. Separar ambos grupos importa justamente en las condiciones húmedas de la costa.
+
+\textbf{Por estación.} El escenario nominal bloquea 2 de 718 aristas, el observado 200 (niebla) y el de contingencia 11. En contingencia, las cuatro estaciones al sur del istmo (1,7--3,8~km, con 18--28~\% de la batería) no se ven afectadas; al norte, T1 cruza el foco hacia La Greda y Ventanas, que las técnicas informadas completan con 55~\% y 61~\% de la batería, mientras que en Campiche (12,0~km) y Puchuncaví (16,9~km) el desvío excede $\Lmax$.
+
+\subsection{Sensibilidad}\label{sec:sens}
+\textbf{Malla del grafo.} La Tabla~\ref{tab:k} repite el experimento de focos aleatorios con grafos de $k=3$, 5 y 6 vecinos (400 focos por valor; el generador reproduce exactamente las 718 aristas con $k=4$). Con más vecinos hay más corredores que un foco puede cortar y más alternativas, y ambos efectos crecen: la información de bloqueos pasa de \BloqKTres{} puntos con $k=3$ a \BloqKSeis{} con $k=6$, y la redundancia ideal de \RedKTres{} a \RedKSeis{}; con conmutación reactiva la redundancia se mantiene entre \RedReacKSeis{} y \RedReacKTres{} puntos. La selección por confiabilidad sigue en torno a cero en promedio (\SelKTres{} a \SelKCinco{}), pero con $k=5$ supera el umbral práctico en el \SelGanaKCinco{} de los focos y queda bajo él en el \SelPierdeKCinco{}: a medida que la red se malla, el criterio empieza a importar en casos puntuales y en ambos sentidos. Las conclusiones no dependen de la elección $k=4$.
+
+\begin{table}[t]
+\caption{Sensibilidad a la malla: focos aleatorios con $k$ vecinos (MC zonal; ideal salvo indicación I/R; puntos porcentuales)}
+\label{tab:k}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+$k$ & Aristas & Focos activos & Bloqueos & Redund. $W$ (I/R) & Selección \\
+\midrule
+\FilasK
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Parámetros.} En el escenario nominal, la confiabilidad media de T3 sube de 0,882 con $\beta=1000$ a 0,897 con $\beta=20\,000$ con un largo casi igual (5,07 frente a 5,10~km); sobre ese valor el largo crece sin ganancia. Cada $\lambda_f$ se multiplicó por 0,5 y por 2, una a la vez: en contingencia, las técnicas informadas siguieron completando las dos estaciones que T1 no alcanza en las 14 variaciones. Con el $\lambda_{\text{base}}$ de hardware ($6\times10^{-7}$~km$^{-1}$, 30 fallas por millón de horas~\cite{petritoli2018}), el $\Delta R$ medio T4$-$T1 en las estaciones donde T1 es volable pasa de $-0{,}0045$ a $+0{,}0010$. Los parámetros sin fuente se variaron uno a uno ($B(e)$ de 0 a 400~m, cono de 15 a 60$^\circ$ y 2 a 8~km, colisión de 25 a 100~m, margen de 10 a 40~m, paso de 25 a 100~m, $v_a$ de 1,5 a 6~m/s, $\tau_c$ de 15 a 60~\% y $p$ de 2 a 10): sólo $B(e)=400$~m cambia el ranking, en 1--2 estaciones, y los demás dejan $|\Delta R|<0{,}012$ y la batería a La Greda entre 54~\% y 57~\%. Con $\Lmax$ de 8, 10,5, 12 y 15~km, la segunda ruta aporta en todos los casos ($+0{,}016$ a $+0{,}024$ con conmutación reactiva y hasta $+0{,}063$ con la ideal) y la selección por confiabilidad queda entre $-0{,}003$ y $-0{,}001$.
+
+\subsection{Contraste con las hipótesis}
+H1 se cumple por poco y sólo cuando el incendio corta un corredor: la media de la información de bloqueos (\BloqMedia{} puntos) supera el umbral y su intervalo excluye el cero, pero su límite inferior (\BloqICinf{}) queda bajo 1 punto; el efecto se concentra en el \BloqFracGana{} de los focos que cortan un corredor y es nulo en los escenarios nominal y observado. H2 se sostiene: con conmutación reactiva la segunda ruta suma entre \RedReacMin{} y \RedReacMax{} puntos en todos los escenarios, mallas y alcances probados, y supera el umbral en el 99--100~\% de los focos aleatorios; con la ideal, una cota superior, llega a \RedIdealMax{}. H3 no se sostiene: la selección por confiabilidad queda en \SelMedia{} puntos frente a la penalización simple, y el criterio original de dispersión tampoco la supera. El resultado es coherente con lo conocido para redes poco malladas, donde las alternativas disjuntas son escasas y largas~\cite{bhandari1999}: cuando las alternativas comparten casi todo su recorrido, el criterio con que se elige el respaldo tiene poco margen para actuar, y lo que cuenta es saber qué está bloqueado y tener una salida.
+
+\subsection{Limitaciones y mejoras propuestas}\label{sec:limit}
+Las cifras son probabilidades condicionales a un modelo, no predicciones operacionales; cada limitación se acota con los análisis anteriores y se acompaña de su mejora.
+\begin{itemize}\setlength\itemsep{0pt}\setlength\parsep{0pt}
+\item \textbf{Tasas $\lambda_f$ supuestas.} Sin tasas publicadas, se ordenaron por severidad: $R$ es un índice, y las conclusiones se mantuvieron al variar una tasa a la vez. \emph{Mejora:} calibrar con bases de incidentes y sensibilidad global.
+\item \textbf{Muestra.} El perfil, el despegue y el aterrizaje no tienen variables de falla propias, no se verifica la geometría del ascenso vertical y no se fijó un sensor (a 15~m/s y con 8~s de respuesta la lectura se desplaza unos 120~m). El modelo de pluma usa emisiones relativas iguales y terreno plano. \emph{Mejora:} requisitos instrumentales de un sensor concreto, inventario de emisiones (RETC) y una campaña de vuelo.
+\item \textbf{Conmutación.} La política ideal es una cota superior; la reactiva supone fallas observables y no destructivas, sin detección anticipada. No se compararon Yen con $k$ rutas, caminos disjuntos ni el óptimo de pares. \emph{Mejora:} un planificador local~\cite{kosior2024} y esas líneas base.
+\item \textbf{Escenarios y red.} Los focos aleatorios son uniformes y no siguen la distribución histórica de FIRMS; el grafo de $k$ vecinos no garantiza que cada segmento sea transitable. \emph{Mejora:} focos históricos y una malla sobre corredores aéreos reales.
+\item \textbf{Batería, normativa y ajuste.} No hay consumo medido con carga; las rutas no son un plan de vuelo autorizado (línea de vista, espacio aéreo y enlace C2 requieren verificar la normativa vigente); $\beta$ y $\tau_c$ se fijaron sobre los mismos escenarios que se evalúan, y las estaciones se simulan por separado. \emph{Mejora:} modelo de potencia y conjuntos de ajuste y evaluación separados.
+\end{itemize}
+
+% =====================================================================
+\section{Conclusiones y trabajo futuro}\label{sec:conclusion}
+% =====================================================================
+La pregunta era qué decisiones de planificación aumentan la probabilidad de obtener una muestra atmosférica válida con un UAV en Quintero--Puchuncaví. En una red de vuelo poco mallada, la respuesta tiene tres partes. Saber qué corredores están bloqueados es decisivo cuando la amenaza corta el corredor principal (\BloqFijo{} puntos en el incendio del istmo), pero en un incendio típico no cambia la ruta: su aporte medio sobre \FocosActivos{} focos aleatorios es de \BloqMedia{} puntos, apenas sobre el umbral práctico. Tener una ruta de respaldo aporta en prácticamente todos los casos, entre \RedReacMin{} y \RedReacMax{} puntos aun si el UAV sólo descubre la falla al llegar a ella (hasta \RedIdealMax{} con información perfecta), porque protege contra eventos que nadie anticipó. Y cómo se elige ese respaldo casi no importa: la confiabilidad del par, la dispersión de buffers y una penalización simple dan resultados equivalentes, porque las alternativas comparten casi todo su recorrido. Para quien diseñe estos sistemas, el esfuerzo rinde más en mantener actualizada la información de amenazas y en asegurar una salida alternativa que en refinar el criterio de selección.
+
+El sistema reúne, hasta donde sabemos por primera vez para Quintero--Puchuncaví, datos territoriales chilenos abiertos, un modelo de falla centrado en la muestra y un banco de pruebas reproducible, y responde también, según el modelo de pluma, a qué altura medir: tres niveles en ascenso entre 40 y 120~m capturan el núcleo de la pluma modelada en todos los casos con el 8,8~\% de la autonomía. El trabajo futuro más valioso es una campaña de vuelo con un sensor concreto, que calibre las tasas de falla y valide el perfil, seguida de un planificador local que conmute con información anticipada.\zsavepos{finContenido}\zrefused{finContenido}
+
+\bibliographystyle{IEEEtran}
+\bibliography{referencias}
+
+\makeatletter
+\typeout{FINCONTENIDO pagina=\zref@extractdefault{finContenido}{abspage}{?} x=\zposx{finContenido} y=\zposy{finContenido} textheight=\the\textheight}
+\makeatother
 \end{document}

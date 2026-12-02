@@ -2,7 +2,7 @@
   "name": "redes_udp",
   "version": "1.0.0",
   "description": "Simulador Ciberfísico de Ruteo Resiliente UAV (Bahía de Quintero - Ventanas - Puchuncaví)",
-  "main": "src/main.js",
+  "main": "sitio_web/motor.js",
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 8000 --strictPort",
@@ -10,8 +10,15 @@
     "test": "node tests/test_motor.cjs",
     "experimentos": "node experimentos/experimentos.cjs",
     "atmosfera": "node experimentos/analisis_atmosfera.cjs",
+    "ablacion": "node experimentos/ablacion_t4.cjs",
+    "sensibilidad": "node experimentos/sensibilidad_lambda.cjs && node experimentos/sensibilidad_auxiliar.cjs",
+    "tradeoff": "node experimentos/tradeoff_altura.cjs",
+    "sensibilidad:lmax": "node experimentos/sensibilidad_lmax.cjs",
+    "aleatorios": "node experimentos/contingencias_aleatorias.cjs --focos 1000 --n 2000 && node experimentos/cifras_paper.cjs",
+    "sensibilidad:k": "node experimentos/contingencias_aleatorias.cjs --focos 400 --n 2000 --k 3 && node experimentos/contingencias_aleatorias.cjs --focos 400 --n 2000 --k 5 && node experimentos/contingencias_aleatorias.cjs --focos 400 --n 2000 --k 6 && node experimentos/cifras_paper.cjs",
     "datos:sinca": "python experimentos/descargar_sinca.py",
-    "test:pgrouting": "node tests/test_pgrouting.cjs"
+    "test:pgrouting": "node tests/test_pgrouting.cjs",
+    "auditar:paper": "node tests/auditar_paper.cjs"
   },
   "keywords": [
     "uav",

@@ -27,3 +27,45 @@ yarn-error.log*
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# LaTeX (auxiliares que se regeneran al compilar)
+*.aux
+*.bbl
+*.blg
+*.log
+*.out
+*.toc
+*.synctex.gz
+
+# Documentos internos del curso y de fases anteriores (no forman parte de la publicación)
+docs_fases_anteriores/
+redes_paper/
+FEEDBACK/
+reports/
+research_notes/
+.agents/
+.claude/
+src/
+Final_Roadmap.md
+MASTER_SPEC_FASE3.md
+INSTRUCCIONES_FASE3_EQUIPO.md
+GUION_VIDEO_FASE3.md
+
+# Borradores, feedback y copias de trabajo del paper
+IEEE_paper/overleaf/
+IEEE_paper/main_backup_*.tex
+IEEE_paper/plantilla_ieee_original.tex
+IEEE_paper/example_pdf.pdf
+IEEE_paper/FEEDBACK.md
+IEEE_paper/Feedback_revision_cientifica*.md
+IEEE_paper/feedback_proyecto.md
+IEEE_paper/respuestas_feedback.md
+IEEE_paper/MATRIZ_REVISION.md
+IEEE_paper/PLAN_PAPER.md
+IEEE_paper/PLAN_SIMULADOR.md
+IEEE_paper/instrucciones.md
+IEEE_paper/results.md
+IEEE_paper/figuras/escenario_fallas_sorteado.png
+IEEE_paper/figuras/mapa_cuatro_tecnicas_contingencia.png
+IEEE_paper/figuras/pluma_modelada_cota_vuelo.png
+IEEE_paper/figuras/probabilidad_falla_aristas.png

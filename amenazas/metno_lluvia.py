@@ -24,7 +24,7 @@ URL = "https://api.met.no/weatherapi/locationforecast/2.0/compact"
 UA = "redes_udp-uav-sim/1.0 (+https://giteit.udp.cl)"  # MET Norway exige User-Agent identificable
 AOI = (-71.56, -32.82, -71.38, -32.69)  # lon_min, lat_min, lon_max, lat_max
 GRID = 4
-RAIN_THRESHOLD_MM_H = 2.0                # .agents/rules/geo_and_apis.md: No-Go si precipitación > 2 mm/h
+RAIN_THRESHOLD_MM_H = 2.0                # umbral No-Go de precipitación para el vuelo
 OUT = Path(__file__).resolve().parent / "metno_lluvia.geojson"
 
 

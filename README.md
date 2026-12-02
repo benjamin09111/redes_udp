@@ -1,131 +1,197 @@
-# Ruteo resiliente de UAV para muestreo atmosférico en Quintero–Puchuncaví
+# Rutas de UAV para muestreo atmosférico en Quintero–Puchuncaví, Chile
 
-CIT3435 Algoritmos de Ruteo y Redes Resilientes · UDP · Grupo 09
+Código, datos y resultados del paper **«Rutas de UAV para muestreo atmosférico bajo amenazas al vuelo y a la muestra: información de bloqueos y redundancia en Quintero–Puchuncaví, Chile»**.
 
-Plataforma SIG que planifica misiones de un UAV (DJI Matrice 350 RTK) desde el Aeródromo de Quintero hacia las 8 estaciones SINCA de la bahía. Usa metadata territorial y amenazas reales para elegir rutas resilientes, y compara cuatro técnicas de ruteo con una métrica de resiliencia analítica validada por Monte Carlo.
+Benjamín Morales, Benjamín Polanco, Benjamín Aceituno y Aldo Morales. Facultad de Ingeniería y Ciencias, Universidad Diego Portales, Santiago, Chile.
+
+📄 Paper: [`IEEE_paper/main.pdf`](IEEE_paper/main.pdf) · fuente LaTeX: [`IEEE_paper/main.tex`](IEEE_paper/main.tex)
 
 ---
 
-## Ejecución rápida
+## Resumen
 
-| Qué | Comando | Requiere |
+La red oficial (SINCA) mide el SO₂ a ras de suelo en ocho puntos de la bahía de Quintero–Puchuncaví, mientras las plumas industriales viajan en altura y entre estaciones. Un UAV multirrotor puede tomar esa muestra, pero solo sirve si llega al punto, mide el perfil vertical sin que la muestra quede sesgada y regresa.
+
+Este repositorio contiene:
+
+- **Pipeline de datos SIG chilenos:** APIs abiertas → GeoJSON documentado → PostgreSQL/PostGIS/pgRouting.
+- **Grafo de vuelo:** 273 nodos y 718 aristas.
+- **Modelo de falla:** separa las amenazas que *impiden* la muestra de las que la *sesgan*.
+- **Cuatro técnicas de ruteo:**
+  - T1: Dijkstra por distancia.
+  - T2: MILP con HiGHS.
+  - T3: Dijkstra multicriterio.
+  - T4: rutas disímiles con selección por confiabilidad.
+- **Experimentos de Monte Carlo** que reproducen cada tabla y figura del paper.
+- **Simulador web interactivo.**
+
+**Resultado principal:** en una red de vuelo poco mallada, conocer los bloqueos y tener una ruta de respaldo determinan el éxito de la misión; el criterio con que se elige el respaldo importa poco.
+
+---
+
+## Inicio rápido
+
+Requisitos: **Node.js ≥ 18**. Python 3 y Docker solo son necesarios para el pipeline de datos.
+
+```bash
+git clone https://github.com/benjamin09111/redes_udp.git
+cd redes_udp
+npm ci
+npm start                 # abre http://localhost:8000/sitio_web/
+npm test                  # pruebas del motor (32)
+npm run auditar:paper     # recalcula cada cifra del paper desde los resultados
+```
+
+Sin Node, el simulador también funciona con `python -m http.server 8000` y abriendo <http://localhost:8000/sitio_web/>.
+
+El simulador abre con el **caso de demostración**: la base (Aeródromo de Quintero) hacia la estación La Greda, con un incendio simulado en el istmo. En él se pueden:
+
+- elegir el origen y el destino;
+- activar o desactivar amenazas;
+- ajustar L_max y β;
+- comparar las cuatro técnicas con su confiabilidad, su éxito simulado y el perfil vertical.
+
+---
+
+## Reproducir el paper
+
+Todas las simulaciones usan semilla fija (2026, mulberry32). Los resultados quedan en [`IEEE_paper/resultados/`](IEEE_paper/resultados/) en CSV, JSON y Markdown.
+
+Las cifras de los experimentos aleatorios entran al texto mediante macros generadas en `IEEE_paper/cifras_aleatorias.tex`, así que no se copian a mano. `npm run auditar:paper` verifica que el texto coincida con los archivos de resultados.
+
+| Elemento del paper | Comando | Salida |
 |---|---|---|
-| Abrir el simulador | `npm start` (o `python -m http.server 8000`) y abrir <http://localhost:8000/sitio_web/> | Node o Python |
-| Pipeline completo (APIs → BD → ruteo → sitio) | `python main.py` | Docker |
-| Reproducir los resultados del paper sin volver a descargar | `python main.py --sin-descarga` | Docker |
-| Pruebas del motor (26) | `npm test` | Node ≥ 18 |
-| Equivalencia simulador = `pgr_dijkstra` | `npm run test:pgrouting` | Node, BD generada |
-| Verificación de entregables de la fase 2 | `python tests/verificar.py` | Python |
-| Experimentos (4 técnicas × 8 estaciones × 3 escenarios) | `npm run experimentos` | Node |
-| Ablación y comparación justa con eventos zonales | `node experimentos/ablacion_t4.cjs` | Node |
-| Descargar SINCA horario 2024–2025 | `npm run datos:sinca` | Python, internet |
-| Análisis atmosférico (ejes X y Z) | `npm run atmosfera` | Node |
+| Tablas III y IV (T1–T4), verificación numérica, amenazas a la muestra, sensibilidad a β | `npm run experimentos` | `resultados.csv`, `resumen.{json,md}`, `sensibilidad_beta.csv` |
+| Líneas base T1h y T3k2 (Tablas III y IV), diseño factorial, criterio de Akgün | `npm run ablacion` | `ablacion_t4.{csv,json,md}` |
+| Tabla V y Fig. 3: 1000 incendios aleatorios (≈20 min) | `npm run aleatorios` | `contingencias_aleatorias.*`, `focos_mapa.csv`, `cifras_aleatorias.tex` |
+| Tabla VI: sensibilidad a k = 3, 5, 6 (≈30 min) | `npm run sensibilidad:k` | `contingencias_aleatorias_k{3,5,6}.*` |
+| Sensibilidad a λ_f y a los parámetros sin fuente | `npm run sensibilidad` | `sensibilidad_lambda.*`, `sensibilidad_auxiliar.*` |
+| Sensibilidad a L_max | `npm run sensibilidad:lmax` | `sensibilidad_lmax.*` |
+| Niveles del perfil vertical (modelo de pluma) | `npm run tradeoff` | `tradeoff_altura.*`, `tradeoff_relieve.csv` |
+| Problemática: correlación espacial del SO₂ y capa de mezcla | `npm run atmosfera` | `atmosfera.{json,md}`, `correlacion_distancia.csv` |
+| Equivalencia de T1 con `pgr_dijkstra` | `npm run test:pgrouting` | consola (requiere la BD del pipeline) |
 
-El simulador abre con el **caso de demostración**: la base hacia La Greda, con un incendio simulado en el istmo de Quintero.
+Para regenerar las figuras:
 
-Parámetros de URL útiles para la demo y para regenerar figuras:
+- **Fig. 3:** `node experimentos/cifras_paper.cjs`, luego `cd IEEE_paper/figuras` y `pdflatex fig_focos.tex`.
+- **Fig. 2 (mapa):** abrir `sitio_web/?figura=1` y exportar.
 
-| Parámetro | Efecto |
-|---|---|
-| `?demo=montecarlo` | Corre la simulación Monte Carlo al cargar |
-| `?demo=fallas` | Sortea un escenario de fallas al cargar |
-| `?escenario=nominal\|observado\|contingencia` | Elige el escenario |
-| `?destino=<código>` | Elige el destino |
-| `?capas=pluma,pfalla` | Activa la capa de pluma o la de P_falla |
-| `?figura=1` | Mapa a pantalla completa con leyenda, para exportar figuras |
-| `?rutas=0` | Oculta las rutas (útil con `?figura=1`) |
+Para compilar el paper con pdfLaTeX, dentro de `IEEE_paper/`:
+
+```bash
+pdflatex main && bibtex main && pdflatex main && pdflatex main
+```
 
 ---
 
-## Qué hace
+## Pipeline de datos (opcional)
 
-1. **Grafo SIG:** 273 nodos y 718 aristas (`infraestructura/`), cargados en PostgreSQL 16 + PostGIS 3.5 + pgRouting 3.8.
-2. **Metadata (6 capas):** calidad del aire SINCA, relieve SRTM, manzanas INE, antenas C2 (OSM), obstáculos verticales y chimeneas (OSM), traza urbana.
-3. **Amenazas (5 capas que entran al ruteo):** incendios NASA FIRMS (más un foco de contingencia simulado), viento, niebla y humedad (Open-Meteo), y lluvia (MET Norway). Los NOTAM de la DGAC son sólo una referencia visual.
-4. **Modelo de falla:**
-   - λ(e) = λ_base + Σ λ_f · (fracción del tramo expuesta al factor f)
-   - P_falla(e) = 1 − exp(−λ·L_km)
-   - Restricciones duras: foco de incendio, ráfaga sobre 12 m/s, visibilidad bajo 1000 m, lluvia sobre 0,1 mm/h y obstáculos más altos que la cota de vuelo.
-5. **Costo con riesgo:** W(e) = L + β·λ·L_km − R(e), donde R(e) es la recompensa de muestreo a sotavento de las chimeneas. Por defecto β = 20 000 m.
-6. **Cuatro técnicas:**
-   - **T1 · Dijkstra por distancia, k = 2:** el peor caso. Es equivalente a `pgr_dijkstra`.
-   - **T2 · MILP exacto:** resuelto con HiGHS, con restricción de autonomía y eliminación de subciclos MTZ.
-   - **T3 · Dijkstra multicriterio:** Dijkstra sobre el costo W(e).
-   - **T4 · Rutas disímiles:** penalización iterativa (Akgün et al., 2000). P₂ maximiza R(P₁, P₂).
-7. **Resiliencia:**
-   - De una ruta: R(P) = exp(−Σλ·L_km).
-   - De un par: R(P₁, P₂) = S(E_C)·[1 − (1 − S(E₁))(1 − S(E₂))].
-   - Diferencial: ΔR = R(T4) − R(T1).
-   - Validación con Monte Carlo (u ∈ [0, 100) por arista) y con eventos zonales aleatorios.
-8. **Muestreo atmosférico:** perfil vertical de 4 niveles en el destino. Usa un modelo de pluma gaussiana (Briggs/Pasquill) con reflexión en el suelo y en la capa de mezcla, y se ancla a la medición SINCA de superficie.
+Los GeoJSON usados en el paper están versionados, así que **no hace falta descargar nada** para reproducir los resultados. El pipeline completo corre en Docker con PostgreSQL 16, PostGIS 3.5 y pgRouting 3.8:
+
+```bash
+python main.py --sin-descarga   # carga los GeoJSON versionados en la BD y calcula T1 con pgr_dijkstra
+python main.py                  # vuelve a consultar las APIs (los datos cambian)
+```
+
+`main.py` hace lo siguiente, en orden:
+
+1. Levanta la base de datos.
+2. Ejecuta cada `<capa>.py`, que descarga la capa y la transforma a GeoJSON.
+3. Crea el esquema [`bd/schema.sql`](bd/schema.sql).
+4. Ejecuta cada `cargar_<capa>.py`, que carga la capa en su tabla.
+5. Calcula la ruta base con `pgr_dijkstra` ([`ruteo/ruta_dijkstra.py`](ruteo/ruta_dijkstra.py)).
+
+El modelo de datos se describe en [`bd/GUIA_BD.md`](bd/GUIA_BD.md).
+
+### Datos
+
+Cada capa tiene tres archivos: un script que la descarga (`<capa>.py`), un archivo `<capa>.md` que documenta cada campo, su fuente y la fecha de descarga, y un cargador a la BD (`cargar_<capa>.py`).
+
+| Capa | Archivo | Fuente | Descarga (UTC) |
+|---|---|---|---|
+| Nodos, aristas, zonas urbanas | `infraestructura/*.geojson` | OSM/Overpass, SINCA, BCN (dataset maestro en `public/data/`, construido con `scripts/`) | 2026-11-03 |
+| Calidad del aire | `metadata/sinca_calidad_aire.geojson` | SINCA, Ministerio del Medio Ambiente | 2026-10-18 |
+| Relieve por arista | `metadata/srtm_relieve.geojson` | SRTM 30 m (NASA/USGS) | 2026-10-18 |
+| Población por manzana | `metadata/ine_manzanas.geojson` | Censo 2017, INE | 2026-10-18 |
+| Antenas (enlace C2) | `metadata/osm_antenas.geojson` | OpenStreetMap | 2026-10-18 |
+| Obstáculos y chimeneas | `metadata/osm_obstaculos.geojson` | OpenStreetMap | 2026-10-23 |
+| Incendios activos | `amenazas/firms_incendios.geojson` | NASA FIRMS (VIIRS 375 m) | 2026-10-18 |
+| Viento, niebla, humedad | `amenazas/openmeteo_*.geojson` | Open-Meteo | 2026-10-23 |
+| Lluvia | `amenazas/metno_lluvia.geojson` | MET Norway | 2026-10-18 |
+| SO₂ y MP horarios 2024–2025 | `datos/sinca_historico/` | SINCA (`npm run datos:sinca`) | 2024-01-01 a 2025-12-31 |
+| Capa de mezcla horaria 2024–2025 | `datos/openmeteo_era5_ventanas_2024_2025.json` | ERA5 vía Open-Meteo | 2024-01-01 a 2025-12-31 |
+
+`amenazas/` también contiene capas de referencia que no entran al ruteo: NOTAM de la DGAC, tráfico aéreo de OpenSky y sismos del CSN.
 
 ---
 
 ## Estructura
 
 ```
-config/parametros.json      ÚNICA fuente de parámetros (λ, β, UAV, umbrales, escenarios, pluma)
-infraestructura/ metadata/ amenazas/   ETL: <capa>.py descarga, cargar_<capa>.py carga a la BD, <capa>.md documenta
-bd/schema.sql               Modelo de datos (PostGIS + pgRouting)
-ruteo/ruta_dijkstra.py      T1 en la BD con pgr_dijkstra (k = 1 y k = 2) → sitio_web/data/ruta_dijkstra.geojson
-sitio_web/motor.js          Motor de ruteo, fallas, Monte Carlo y pluma (sin DOM; lo usan la web y los experimentos)
-sitio_web/mision.js         Ejecución de misiones y panel de resultados
-sitio_web/app.js            Mapa, capas y módulos de exploración
-sitio_web/vendor/           HiGHS 1.16 (WebAssembly, licencia MIT): el MILP corre sin internet
-experimentos/               Experimentos, ablación, análisis atmosférico y descarga SINCA
-tests/                      Pruebas del motor, equivalencia con pgRouting y verificación de la fase 2
-datos/                      SINCA horario 2024–2025 y ERA5 (snapshot usado en el paper)
-IEEE_paper/                 Paper, resultados (CSV/JSON/MD), figuras y respuestas al feedback
+config/parametros.json     Única fuente de parámetros (λ, β, UAV, umbrales, escenarios, pluma)
+sitio_web/                 Simulador web
+  motor.js                   Motor de ruteo, fallas, Monte Carlo y pluma (sin DOM: lo usan la web y los experimentos)
+  mision.js, app.js          Ejecución de misiones, mapa y capas
+  vendor/                    HiGHS 1.16 en WebAssembly (MIT): el MILP corre sin internet
+infraestructura/           Grafo de vuelo (nodos, aristas, zonas urbanas)
+metadata/                  Capas territoriales (SINCA, SRTM, INE, antenas, obstáculos)
+amenazas/                  Capas de amenazas (incendios, viento, niebla, lluvia)
+public/data/, scripts/     Dataset maestro de la red y scripts con que se construyó (fase 1)
+bd/                        Esquema PostGIS/pgRouting y guía del modelo de datos
+ruteo/                     Ruta base con pgr_dijkstra (k = 1 y k = 2)
+experimentos/              Experimentos del paper y generador de cifras (cifras_paper.cjs)
+tests/                     Pruebas del motor, equivalencia con pgRouting y auditoría de cifras
+datos/                     Series horarias SINCA y ERA5 usadas en la problemática
+IEEE_paper/                Paper (main.tex, main.pdf, referencias.bib), figuras y resultados
+docs/                      Correspondencia con la pauta del curso CIT3435
+main.py, docker-compose.yml, Dockerfile   Pipeline de datos en Docker
 ```
 
 ---
 
-## Cumplimiento de la pauta
+## Modelo en breve
 
-| Ítem | Dónde está |
+- **Tasa de falla por arista:** λ(e) = λ_base + Σ_f λ_f · φ_f(e), donde φ_f(e) es la fracción del tramo expuesta al factor f.
+- **Probabilidad de falla:** P_falla(e) = 1 − exp(−λ(e) · L_km(e)).
+- **Restricciones duras**, que bloquean la arista: foco de incendio, ráfaga sobre 12 m/s, visibilidad bajo 1000 m, lluvia sobre 0,1 mm/h y obstáculos sobre la cota.
+- **Restricciones blandas**, que encarecen la arista: humo, viento en contra, llovizna, humedad sobre 85 %, densidad urbana y falta de enlace.
+- **Costo:** W(e) = max{L(e) + β·λ(e)·L_km(e) − B(e), 0,1·L(e)}, con β = 20 000 m.
+- **Confiabilidad de una ruta:** R(P) = Π S(e).
+- **Confiabilidad de un par:** R(P₁,P₂) = S(E_C)·[1 − (1 − S(E₁))(1 − S(E₂))], verificada con Monte Carlo independiente y zonal.
+- **Conmutación:** ideal, o reactiva con punto de no retorno L(P₂) + 2x ≤ L_max.
+
+### Parámetros de URL del simulador
+
+| Parámetro | Efecto |
 |---|---|
-| 1. Docker con PostgreSQL, PostGIS y pgRouting | `docker-compose.yml`, `main.py` |
-| 2. Modelo de BD y su SQL | `bd/schema.sql`, `bd/GUIA_BD.md` |
-| 3.1 / 3.2 Obtener y cargar metadata | `metadata/<capa>.py` y `metadata/cargar_<capa>.py` |
-| 4.1 / 4.2 Obtener y cargar amenazas | `amenazas/<capa>.py` y `amenazas/cargar_<capa>.py`; el foco simulado se guarda en `threat_event` con `simulated = true` |
-| 5.1 Modelo de fallas | `motor.js` (`construirGrafo`), `sitio_web/data/probabilidad_fallas.json(.md)` |
-| 5.2 Pesos de enlaces | W(e) y λ(e) en `motor.js`, parámetros en `config/parametros.json` |
-| 6.1 Metadata convertida en restricciones y preferencias | Panel «Escenario y preferencias»: factores, L_max y β |
-| 6.2 Preferencias por defecto | Botón «Valores por defecto»; el texto en el panel las lista |
-| 7.1 / 7.2 Algoritmo y paper de origen | T4: Akgün, Erkut y Batta (2000), *EJOR* 121(2) 232–246. Idea base: Kosior et al. (2024) |
-| 8. k ≥ 2 rutas con `pgr_dijkstra` por distancia | `ruteo/ruta_dijkstra.py`; T1 en la web, verificada con `npm run test:pgrouting` |
-| 9. k ≥ 2 rutas con el algoritmo propuesto | T4 (P₁ y P₂) |
-| 10. Métrica de resiliencia de k rutas | R(P₁, P₂) exacta, validada con Monte Carlo |
-| 11.1 Plataforma con (inicio, objetivo) y restricciones | `sitio_web/` |
-| 11.2 Diferencial de resiliencia | Banner ΔR en la web; `delta_R_vs_t1` en `resultados.csv` y `resumen_fase3.json` |
-
-Las respuestas al feedback del profesor, con cifras y su procedencia, están en `IEEE_paper/respuestas_feedback.md`.
+| `?escenario=nominal\|observado\|contingencia` | Elige el escenario |
+| `?destino=<código>` | Elige el destino |
+| `?demo=montecarlo` / `?demo=fallas` | Corre Monte Carlo o sortea un escenario de fallas al cargar |
+| `?capas=pluma,pfalla` | Activa la capa de pluma o la de P_falla |
+| `?figura=1`, `?rutas=0` | Mapa a pantalla completa para exportar figuras, con o sin rutas |
 
 ---
 
-## Reproducibilidad y snapshot de datos
+## Limitaciones
 
-Los resultados del paper se calcularon con los GeoJSON versionados en el repositorio. Ejecutar `python main.py` **sin** `--sin-descarga` vuelve a consultar las APIs y cambia los datos.
+Las cifras son probabilidades condicionales al modelo, no predicciones operacionales. En particular:
 
-| Capa | Fecha de descarga (UTC) |
-|---|---|
-| Red (nodos y aristas) | 2026-11-03 |
-| SINCA (instantánea), FIRMS, MET Norway | 2026-10-18 |
-| Open-Meteo (viento, niebla), obstáculos OSM | 2026-10-23 |
-| SINCA horario y ERA5 (análisis atmosférico) | 2024-01-01 a 2025-12-31 |
+- Las tasas λ_f son supuestas y están ordenadas por severidad.
+- La red es un grafo de corredores, no el espacio aéreo continuo.
+- SINCA publica datos «no validados» para estas estaciones.
+- El modelo de pluma usa una emisión relativa igual para cada chimenea y terreno plano.
+- Las rutas no son un plan de vuelo autorizado.
 
-- **Semillas:** todas las simulaciones usan semilla fija (2026, mulberry32).
-- **Tiempos de cómputo:** son la mediana de 5 repeticiones en Node.
+El detalle está en la Sección VI-F del paper.
 
 ---
 
-## Limitaciones conocidas
+## Licencia y cita
 
-- **Red de vuelo:** es un grafo de corredores, no el espacio aéreo continuo. Algunos cuellos de botella, como el istmo, son propios de la red.
-- **Tasas λ_f:** son supuestos calibrados. Por eso se informa la sensibilidad a β (`sensibilidad_beta.csv`).
-- **Datos SINCA:** para estas estaciones SINCA publica sólo datos «no validados».
-- **Modelo de pluma:**
-  - Usa una emisión relativa igual para cada chimenea, terreno plano y sin brisa marina.
-  - Entrega forma y ubicación de la pluma, no niveles absolutos.
-  - Su correlación con el SO₂ de superficie es débil (Spearman ≤ 0,27).
-- **Fuentes de emisión:** se excluye la ex-fundición Codelco, cerrada en 2023. El estado operativo de las demás chimeneas debe confirmarse.
+El código se distribuye bajo licencia [MIT](LICENSE). Los datos derivados conservan la licencia de su fuente:
+
+- OpenStreetMap: ODbL, © colaboradores de OpenStreetMap.
+- Open-Meteo y MET Norway: CC BY 4.0.
+- SINCA, INE y NASA FIRMS/SRTM: datos públicos con atribución.
+
+Para citar, ver [`CITATION.cff`](CITATION.cff).

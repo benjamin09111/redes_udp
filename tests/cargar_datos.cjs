@@ -27,3 +27,9 @@ module.exports.cargarMotor = function cargarMotor() {
   vm.runInNewContext(fs.readFileSync(path.join(RAIZ, 'sitio_web/motor.js'), 'utf8'), ctx);
   return ctx.window.Motor;
 };
+
+// Meteorología típica (régimen de viento más frecuente ERA5 2024–2025), igual que el modo "Típica" del sitio.
+module.exports.meteorologiaTipica = function meteorologiaTipica() {
+  const r = leer('sitio_web/data/atmosfera_resumen.json').capa_limite.viento_tipico;
+  return { dirDesde: r.dir_desde, u10: r.u10_mediana, clase: r.clase_modal, hMix: r.hmix_mediana };
+};

@@ -1,7 +1,7 @@
 // =============================================================================
 // motor.js · Motor de ruteo resiliente para UAV (sin dependencias del DOM)
 // -----------------------------------------------------------------------------
-// Implementa el modelo de costos de la especificación (MASTER_SPEC_FASE3 §2-§5):
+// Implementa el modelo de costos descrito en el paper (Sección V):
 //   λ(e)       = λ_base + Σ_f λ_f                    (tasa de falla por km)
 //   H(e)       = λ(e) · L_km(e)                       (exposición)
 //   W(e)       = max(L(e) + β·H(e) − R(e), ε·L(e))    (costo con riesgo)
@@ -199,7 +199,11 @@
 
     // Fuentes emisoras para la recompensa de muestreo (cono a sotavento).
     const fuentes = datos.nodos.features.filter((f) => f.properties.category === 'emission_source').map((f) => f.geometry.coordinates);
-    const vientoMedio = vientoPromedio(datos.viento?.features);
+    // Viento para la recompensa a sotavento: el de la meteorología elegida (la misma del modelo de pluma);
+    // si no se entrega, el promedio vectorial de las celdas Open-Meteo descargadas.
+    const vientoMedio = escenario.viento && Number.isFinite(escenario.viento.dirDesde)
+      ? { dirDesde: escenario.viento.dirDesde, vel: escenario.viento.u10 }
+      : vientoPromedio(datos.viento?.features);
 
     const cont = cfg.contingencia;
     const focoCont = escenario.contingencia ? [cont.lon, cont.lat] : null;
@@ -213,7 +217,7 @@
       const coords = f.geometry.coordinates;
       const L0 = Number(p.length_m);
       let desvioM = 0;
-      const { centros, puntos: pts } = muestrasArista(coords);
+      const { centros, puntos: pts } = muestrasArista(coords, alg.paso_exposicion_m || 50);
       const factores = {};    // λ_f efectivo = λ_f · fracción expuesta del tramo
       const exposicion = {};  // fracción del tramo expuesta a cada factor
       const bloqueos = [];
@@ -421,7 +425,8 @@
     if (!ruta) return null;
     const uav = grafo.cfg.uav;
     const der = grafo.derivados;
-    let L = 0, H = 0, W = 0, recompensa = 0;
+    let L = 0, H = 0, W = 0, recompensa = 0, Hmed = 0;
+    const deMedicion = new Set(grafo.cfg.categorias_amenaza.medicion);
     const factoresTramos = {};
     const exposicionM = {};
     const bloqueos = [];
@@ -429,12 +434,26 @@
       Object.entries(a.exposicion).forEach(([k, fr]) => { exposicionM[k] = (exposicionM[k] || 0) + fr * a.L; });
       const lmb = lambdaEn(a, sentido);
       L += a.L; H += lmb * a.Lkm; W += wEn(a, sentido); recompensa += a.recompensa;
+      Object.entries(a.factores).forEach(([k, v]) => { if (deMedicion.has(k)) Hmed += v * a.Lkm; });
       Object.keys(a.factores).forEach((k) => { factoresTramos[k] = (factoresTramos[k] || 0) + 1; });
       const lambdaSinViento = grafo.cfg.lambdas.base + Object.values(a.factores).reduce((x, y) => x + y, 0);
       if (lmb > lambdaSinViento + 1e-12) factoresTramos.viento = (factoresTramos.viento || 0) + 1;
       a.bloqueos.forEach((b) => bloqueos.push({ aristaId: a.id, motivo: b }));
     });
     const tVueloS = L / uav.velocidad_crucero_ms;
+    // Ascenso del terreno a lo largo de la ruta (UAV a cota constante sobre el suelo, por lo que su
+    // altitud sobre el nivel del mar sigue el relieve). Se toma el desnivel entre nodos consecutivos:
+    // es una cota inferior, porque no incluye las ondulaciones dentro de cada arista. En el regreso se
+    // asciende lo que la ida descendió, de modo que el ascenso total ida+vuelta es (ascenso + descenso).
+    // Tiempo equivalente = ascenso total / velocidad de ascenso, aproximación conservadora porque
+    // supone que el ascenso no se solapa con el avance horizontal.
+    let ascensoM = 0, descensoM = 0;
+    for (let i = 0; i < ruta.nodos.length - 1; i++) {
+      const e0 = grafo.nodos[ruta.nodos[i]].elevacion, e1 = grafo.nodos[ruta.nodos[i + 1]].elevacion;
+      if (e0 == null || e1 == null) continue;
+      if (e1 > e0) ascensoM += e1 - e0; else descensoM += e0 - e1;
+    }
+    const tAscensoS = uav.velocidad_ascenso_ms ? (ascensoM + descensoM) / uav.velocidad_ascenso_ms : 0;
     // En el destino: perfil vertical (hover en cada nivel + desplazamiento vertical) o hover simple.
     const perfil = grafo.cfg.perfil_vertical ? costoPerfil(grafo.cfg, der.zMisionM) : { niveles: [], tS: uav.t_hover_s };
     const tMisionS = tVueloS + perfil.tS;
@@ -442,13 +461,21 @@
     return {
       L, Lkm: L / 1000, H, W, recompensa,
       saltos: ruta.pasos.length,
-      resiliencia: Math.exp(-H),
-      pFallaRuta: 1 - Math.exp(-H),
+      // Una ruta que cruza una restricción dura no se puede completar: R = 0 (igual que en Monte Carlo,
+      // donde las aristas bloqueadas fallan siempre). `resilienciaCondicionada` ignora los bloqueos.
+      resiliencia: bloqueos.length ? 0 : Math.exp(-H),
+      resilienciaCondicionada: Math.exp(-H),
+      pFallaRuta: bloqueos.length ? 1 : 1 - Math.exp(-H),
+      // R = R_vuelo · R_medición: amenazas que derriban o abortan el vuelo vs. las que invalidan la muestra.
+      resilienciaVuelo: Math.exp(-(H - Hmed)),
+      resilienciaMedicion: Math.exp(-Hmed),
       tVueloS, tMisionS,
-      // Batería: ida + vuelta a crucero, más el tiempo de muestreo en el destino.
+      // Batería: ida + vuelta a crucero, tiempo de muestreo en el destino y tiempo equivalente de ascenso.
       tDestinoS: perfil.tS,
+      ascensoM, descensoM, tAscensoS,
       nivelesPerfil: perfil.niveles,
-      fraccionBateria: (2 * tVueloS + perfil.tS) / 60 / der.autonomiaUtilMin,
+      ordenPerfil: perfil.orden,
+      fraccionBateria: (2 * tVueloS + perfil.tS + tAscensoS) / 60 / der.autonomiaUtilMin,
       factible: L <= der.alcanceMaxIdaM,
       bloqueos,
       atraviesaBloqueo: bloqueos.length > 0,
@@ -649,12 +676,14 @@
   function resilienciaPar(r1, r2) {
     const lam1 = new Map(r1.pasos.map((p) => [p.arista.id, { a: p.arista, l: lambdaEn(p.arista, p.sentido) }]));
     const lam2 = new Map(r2.pasos.map((p) => [p.arista.id, { a: p.arista, l: lambdaEn(p.arista, p.sentido) }]));
-    let hC = 0, h1 = 0, h2 = 0, LC = 0;
+    let hC = 0, h1 = 0, h2 = 0, LC = 0, bC = false, b1 = false, b2 = false;
     lam1.forEach((v, id) => {
-      if (lam2.has(id)) { hC += Math.max(v.l, lam2.get(id).l) * v.a.Lkm; LC += v.a.L; } else h1 += v.l * v.a.Lkm;
+      if (lam2.has(id)) { hC += Math.max(v.l, lam2.get(id).l) * v.a.Lkm; LC += v.a.L; if (v.a.bloqueada) bC = true; }
+      else { h1 += v.l * v.a.Lkm; if (v.a.bloqueada) b1 = true; }
     });
-    lam2.forEach((v, id) => { if (!lam1.has(id)) h2 += v.l * v.a.Lkm; });
-    const SC = Math.exp(-hC), S1 = Math.exp(-h1), S2 = Math.exp(-h2);
+    lam2.forEach((v, id) => { if (!lam1.has(id)) { h2 += v.l * v.a.Lkm; if (v.a.bloqueada) b2 = true; } });
+    // Una arista bloqueada tiene supervivencia 0 (restricción dura), igual que en la simulación.
+    const SC = bC ? 0 : Math.exp(-hC), S1 = b1 ? 0 : Math.exp(-h1), S2 = b2 ? 0 : Math.exp(-h2);
     const union = new Set([...lam1.keys(), ...lam2.keys()]).size;
     let comunes = 0; lam1.forEach((_, id) => { if (lam2.has(id)) comunes++; });
     return {
@@ -812,6 +841,33 @@
     return [Math.max(0, c - m), Math.min(1, c + m)];
   }
 
+
+  // Política de conmutación ejecutable (detección al llegar): el UAV vuela P1 y descubre una arista caída
+  // sólo al alcanzarla. Si cae en el tramo común (hasta el nodo de divergencia) la misión falla; si cae en
+  // el tramo exclusivo, vuelve a la divergencia (distancia d) y sigue por P2, lo que exige P2 intacta y
+  // L(P2) + 2d <= L_max. La política ideal (`exito`) conmuta con información perfecta antes del despegue.
+  function prepararReactivo(grafo, t, indice) {
+    if (!t.rutas[1] || !t.factibles[1] || !t.factibles[0]) return null;
+    const r1 = t.rutas[0], r2 = t.rutas[1];
+    let k = 0;
+    while (k < r1.nodos.length && k < r2.nodos.length && r1.nodos[k] === r2.nodos[k]) k++;
+    const comunes = Math.max(0, k - 1); // aristas del prefijo común
+    const acum = [0];
+    r1.pasos.forEach((p) => acum.push(acum[acum.length - 1] + p.arista.L));
+    const L2 = r2.pasos.reduce((x, p) => x + p.arista.L, 0);
+    return { comunes, acum, L2, Lmax: grafo.derivados.alcanceMaxIdaM };
+  }
+  function exitoReactivo(rx, p1, p2, caida) {
+    let i = 0;
+    for (; i < p1.length; i++) if (caida[p1[i]]) break;
+    if (i === p1.length) return true;
+    if (!rx || i < rx.comunes) return false;
+    const d = rx.acum[i] - rx.acum[rx.comunes];
+    if (rx.L2 + 2 * d > rx.Lmax) return false;
+    for (let q = 0; q < p2.length; q++) if (caida[p2[q]]) return false;
+    return true;
+  }
+
   /**
    * Monte Carlo sobre N escenarios comunes a todas las técnicas (variables aleatorias comunes).
    * Sólo se sortean las aristas que aparecen en alguna ruta evaluada: el estado de las demás no
@@ -828,7 +884,7 @@
     const prep = tecnicas.map((t) => ({
       id: t.id,
       rutas: t.rutas.map((r, k) => (t.factibles[k] ? Int32Array.from(r.pasos.map((p) => indice.get(p.arista.id))) : null)),
-      exitos: 0, conmutaciones: 0,
+      exitos: 0, conmutaciones: 0, reactivos: 0, rx: prepararReactivo(grafo, t, indice), vec: t.guardar ? new Uint8Array(N) : null, vecR: t.guardar ? new Uint8Array(N) : null,
     }));
     const caida = new Uint8Array(probs.length);
     const intacta = (idx) => { for (let q = 0; q < idx.length; q++) if (caida[idx[q]]) return false; return true; };
@@ -837,13 +893,14 @@
       prep.forEach((t) => {
         const [p1, p2] = t.rutas;
         if (!p1) return;
-        if (intacta(p1)) t.exitos++;
-        else if (p2 && intacta(p2)) { t.exitos++; t.conmutaciones++; }
+        if (intacta(p1)) { t.exitos++; if (t.vec) t.vec[k] = 1; }
+        else if (p2 && intacta(p2)) { t.exitos++; t.conmutaciones++; if (t.vec) t.vec[k] = 1; }
+        if (exitoReactivo(t.rx, p1, p2, caida)) { t.reactivos++; if (t.vecR) t.vecR[k] = 1; }
       });
     }
     const out = {};
     prep.forEach((t) => {
-      out[t.id] = { exito: t.exitos / N, ic95: wilson(t.exitos, N), conmutaciones: t.conmutaciones / N, N, semilla, aristasSorteadas: probs.length };
+      out[t.id] = { exito: t.exitos / N, ic95: wilson(t.exitos, N), conmutaciones: t.conmutaciones / N, exitoReactivo: t.reactivos / N, ic95Reactivo: wilson(t.reactivos, N), vec: t.vec, vecR: t.vecR, N, semilla, aristasSorteadas: probs.length };
     });
     return out;
   }
@@ -979,14 +1036,45 @@
     return s / m;
   }
 
+  /**
+   * Valor de medición de una ruta (C5): cuánto recorre dentro de la pluma modelada a la cota de vuelo.
+   *   cRef: concentración máxima de referencia en el área (misma meteorología), para normalizar.
+   *   kmPluma:      km-equivalentes de pluma = ∫ C(s) ds / cRef / 1000.
+   *   fraccionPluma: fracción del largo con C ≥ 10 % de cRef.
+   */
+  function valorMedicion(fuentes, coords, z, met, cRef) {
+    const tr = transecto(fuentes, coords, z, met, 50);
+    let integral = 0, enPluma = 0, total = 0;
+    for (let i = 1; i < tr.length; i++) {
+      const ds = tr[i].d - tr[i - 1].d;
+      const c = (tr[i].c + tr[i - 1].c) / 2;
+      integral += c * ds; total += ds;
+      if (c >= 0.1 * cRef) enPluma += ds;
+    }
+    return { kmPluma: cRef > 0 ? integral / cRef / 1000 : 0, fraccionPluma: total > 0 ? enPluma / total : 0 };
+  }
+
+  // Concentración máxima a la cota z en una grilla sobre el área de estudio (referencia de normalización).
+  function concentracionReferencia(fuentes, bbox, z, met, n = 60) {
+    const [lon0, lat0, lon1, lat1] = bbox;
+    let max = 0;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      max = Math.max(max, concentracion(fuentes, [lon0 + ((j + 0.5) * (lon1 - lon0)) / n, lat0 + ((i + 0.5) * (lat1 - lat0)) / n], z, met));
+    }
+    return max;
+  }
+
   // Tiempo y energía del perfil vertical en el destino: ascenso/descenso entre niveles y hover en cada uno.
   function costoPerfil(cfg, zMision) {
     const pv = cfg.perfil_vertical;
     const niveles = pv.niveles_m.filter((z) => z <= zMision + 1e-9);
-    if (!pv.activo || !niveles.length) return { niveles: [], tS: cfg.uav.t_hover_s };
-    // Llega a z_misión, baja al nivel más bajo midiendo en cada nivel y vuelve a z_misión para regresar.
-    const recorridoVertical = 2 * (zMision - Math.min(...niveles));
-    return { niveles, tS: niveles.length * pv.t_hover_nivel_s + recorridoVertical / pv.velocidad_vertical_ms };
+    if (!pv.activo || !niveles.length) return { niveles: [], tS: cfg.uav.t_hover_s, orden: 'hover' };
+    // Llega a z_misión, desciende SIN medir hasta el nivel más bajo y mide en ASCENSO (de abajo hacia
+    // arriba), porque en descenso el UAV atraviesa su propia estela de rotor y sobreestima la
+    // concentración en un gradiente (Hedworth et al., 2022). Termina en z_misión para el regreso.
+    const ascendentes = [...niveles].sort((a, b) => a - b);
+    const recorridoVertical = 2 * (zMision - ascendentes[0]);
+    return { niveles: ascendentes, tS: ascendentes.length * pv.t_hover_nivel_s + recorridoVertical / pv.velocidad_vertical_ms, orden: 'ascenso' };
   }
 
   /**
@@ -1009,7 +1097,7 @@
     const prep = tecnicas.map((t) => ({
       id: t.id,
       rutas: t.rutas.map((r, k) => (t.factibles[k] ? Int32Array.from(r.pasos.map((p) => indice.get(p.arista.id))) : null)),
-      exitos: 0, conmutaciones: 0,
+      exitos: 0, conmutaciones: 0, reactivos: 0, rx: prepararReactivo(grafo, t, indice), vec: t.guardar ? new Uint8Array(N) : null, vecR: t.guardar ? new Uint8Array(N) : null,
     }));
     const caida = new Uint8Array(aristas.length);
     const intacta = (idx) => { for (let q = 0; q < idx.length; q++) if (caida[idx[q]]) return false; return true; };
@@ -1022,12 +1110,13 @@
       prep.forEach((t) => {
         const [p1, p2] = t.rutas;
         if (!p1) return;
-        if (intacta(p1)) t.exitos++;
-        else if (p2 && intacta(p2)) { t.exitos++; t.conmutaciones++; }
+        if (intacta(p1)) { t.exitos++; if (t.vec) t.vec[k] = 1; }
+        else if (p2 && intacta(p2)) { t.exitos++; t.conmutaciones++; if (t.vec) t.vec[k] = 1; }
+        if (exitoReactivo(t.rx, p1, p2, caida)) { t.reactivos++; if (t.vecR) t.vecR[k] = 1; }
       });
     }
     const out = {};
-    prep.forEach((t) => { out[t.id] = { exito: t.exitos / N, ic95: wilson(t.exitos, N), conmutaciones: t.conmutaciones / N, N, semilla, radios }; });
+    prep.forEach((t) => { out[t.id] = { exito: t.exitos / N, ic95: wilson(t.exitos, N), conmutaciones: t.conmutaciones / N, exitoReactivo: t.reactivos / N, ic95Reactivo: wilson(t.reactivos, N), vec: t.vec, vecR: t.vecR, N, semilla, radios }; });
     return out;
   }
 
@@ -1036,7 +1125,7 @@
     derivarParametros, construirGrafo, dijkstra, evaluarRuta, coordenadasRuta, tablaProbabilidades,
     costoDistancia, costoRiesgo, lambdaEn, wEn,
     rutasDistancia, formularMILP, resolverMILP, rutasDisimiles, resilienciaPar, disimilitudBuffer, celdasBuffer,
-    BRIGGS, sigmas, clasePasquill, coordViento, concentracion, perfilVertical, transecto, fuentesEmision, coefVariacion, costoPerfil,
+    BRIGGS, sigmas, clasePasquill, coordViento, concentracion, perfilVertical, transecto, fuentesEmision, coefVariacion, costoPerfil, valorMedicion, concentracionReferencia,
     crearRng, sortearFallas, evaluarEscenario, monteCarlo, monteCarloZonal, wilson, nodoDivergencia, pFallaMuestreo,
   };
 

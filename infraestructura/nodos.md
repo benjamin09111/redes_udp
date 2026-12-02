@@ -30,7 +30,9 @@ emisoras) y puntos de paso (salud, educación, comercio, playas, etc.).
 | `role` | string | Rol del nodo en la misión |
 | `priority` | int | Prioridad de monitoreo (0 = base) |
 | `city` | string | Localidad |
-| `elevation_msnm` | number / null | Elevación del terreno en metros sobre el nivel del mar |
+| `elevation_msnm` | number / null | Elevación del terreno en metros sobre el nivel del mar. En los 6 nodos `ind_chimney_*` contenía la altura de la torre, no la del terreno; se corrigió con `corregir_elevacion_chimeneas.py` (elevación del vecino no-chimenea más cercano) |
+| `elevation_original_msnm` | number | Sólo en los nodos corregidos: valor original (altura de la torre) |
+| `elevation_corregida` | boolean | Sólo en los nodos corregidos: `true` |
 | `pollutants` | string[] | Contaminantes medidos (SINCA) o emitidos (fuentes industriales); `[]` si no aplica |
 
 > `id` depende del orden del dataset maestro: si se agregan o quitan nodos, los `id` cambian.

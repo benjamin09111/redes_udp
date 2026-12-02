@@ -4632,12 +4632,14 @@
     "role": "Fuente Puntual de Alta Emisión y Obstáculo Vertical Severo para UAVs (DAN 151)",
     "priority": 5,
     "city": "Cordón Industrial Ventanas",
-    "elevation_msnm": 110,
+    "elevation_msnm": 20,
     "pollutants": [
      "SO2",
      "NOx",
      "Pluma Térmica Ascendente"
-    ]
+    ],
+    "elevation_original_msnm": 110,
+    "elevation_corregida": true
    }
   },
   {
@@ -4658,12 +4660,14 @@
     "role": "Punto de Intercepción de Pluma de Emisión Industrial (50-110m AGL)",
     "priority": 5,
     "city": "Cordón Industrial Ventanas",
-    "elevation_msnm": 115,
+    "elevation_msnm": 16,
     "pollutants": [
      "SO2",
      "NOx",
      "Turbulencia Térmica"
-    ]
+    ],
+    "elevation_original_msnm": 115,
+    "elevation_corregida": true
    }
   },
   {
@@ -4684,12 +4688,14 @@
     "role": "Fuente de Emisión y Límite Superior de Operación SORA",
     "priority": 5,
     "city": "Cordón Industrial Ventanas",
-    "elevation_msnm": 120,
+    "elevation_msnm": 15,
     "pollutants": [
      "SO2",
      "NOx",
      "PM"
-    ]
+    ],
+    "elevation_original_msnm": 120,
+    "elevation_corregida": true
    }
   },
   {
@@ -4710,12 +4716,14 @@
     "role": "Superestructura Vertical y Emisión Convectiva Principal Zona Norte",
     "priority": 5,
     "city": "Cordón Industrial Ventanas",
-    "elevation_msnm": 140,
+    "elevation_msnm": 20,
     "pollutants": [
      "SO2",
      "NOx",
      "MP2.5"
-    ]
+    ],
+    "elevation_original_msnm": 140,
+    "elevation_corregida": true
    }
   },
   {
@@ -4762,11 +4770,13 @@
     "role": "Obstáculo Aéreo Crítico de Gran Altura e Hito de Monitoreo de Gases Residuales",
     "priority": 5,
     "city": "Cordón Industrial Ventanas",
-    "elevation_msnm": 152,
+    "elevation_msnm": 15,
     "pollutants": [
      "Gases de Proceso",
      "Dispersión Histórica"
-    ]
+    ],
+    "elevation_original_msnm": 152,
+    "elevation_corregida": true
    }
   },
   {
@@ -4812,11 +4822,13 @@
     "role": "Descarga de Gases de Turbinas de Combustión Quintero Sur",
     "priority": 5,
     "city": "Quintero",
-    "elevation_msnm": 75,
+    "elevation_msnm": 30,
     "pollutants": [
      "NOx",
      "Pluma Convectiva"
-    ]
+    ],
+    "elevation_original_msnm": 75,
+    "elevation_corregida": true
    }
   },
   {

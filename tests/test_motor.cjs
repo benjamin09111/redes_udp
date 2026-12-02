@@ -127,6 +127,36 @@ prueba('Una ruta que cruza una arista bloqueada falla en todos los escenarios', 
   const mc = Motor.monteCarlo(gCont, [{ id: 't1', rutas: [r1], factibles: [true] }], 2000, 1);
   assert.strictEqual(mc.t1.exito, 0);
 });
+prueba('Una ruta bloqueada tiene R analítico = 0 (mismo evento que Monte Carlo) y R condicionada > 0', () => {
+  const o = id(gCont, 'base_scer'), d = id(gCont, 'sinca_la_greda');
+  const ev = Motor.evaluarRuta(gCont, Motor.dijkstra(gCont, o, d, Motor.costoDistancia));
+  assert(ev.atraviesaBloqueo);
+  assert.strictEqual(ev.resiliencia, 0);
+  assert(ev.resilienciaCondicionada > 0 && ev.pFallaRuta === 1);
+});
+prueba('Par con bloqueo: común bloqueado = 0; exclusivo bloqueado = S_C·S_2; ambos = 0', () => {
+  const o = id(gCont, 'base_scer'), d = id(gCont, 'sinca_la_greda');
+  const r1 = Motor.dijkstra(gCont, o, d, Motor.costoDistancia);
+  const r2 = Motor.dijkstra(gCont, o, d, Motor.costoRiesgo);
+  const ar = (r) => r.pasos.map((p) => p.arista);
+  const comunes = ar(r1).filter((a) => ar(r2).includes(a));
+  const sinBloqueo = Motor.resilienciaPar(r2, r2);          // par idéntico: todo es tramo común
+  assert(sinBloqueo.R > 0);
+  const par = Motor.resilienciaPar(r1, r2);
+  const b1 = ar(r1).some((a) => a.bloqueada), b2 = ar(r2).some((a) => a.bloqueada);
+  assert(b1 && !b2);
+  const bloqueadaEnComun = comunes.some((a) => a.bloqueada);
+  if (bloqueadaEnComun) assert.strictEqual(par.R, 0);
+  else assert(cerca(par.R, par.SC * par.S2, 1e-12) && par.S1 === 0);
+  assert.strictEqual(Motor.resilienciaPar(r1, r1).R, 0);       // ambas bloqueadas
+});
+prueba('Conmutación ejecutable: nunca supera a la ideal y respeta L(P2) + 2d ≤ L_max', () => {
+  const o = id(gNom, 'base_scer'), d = id(gNom, 'sinca_la_greda');
+  const ak = Motor.rutasDisimiles(gNom, o, d);
+  const mc = Motor.monteCarlo(gNom, [{ id: 't4', rutas: ak.rutas, factibles: [true, true] }], 20000, 3);
+  assert(mc.t4.exitoReactivo <= mc.t4.exito + 1e-12, `${mc.t4.exitoReactivo} > ${mc.t4.exito}`);
+  assert(mc.t4.exitoReactivo > 0);
+});
 prueba('Misma semilla, mismo resultado (reproducibilidad)', () => {
   const o = id(gNom, 'base_scer'), d = id(gNom, 'sinca_ventanas');
   const t = [{ id: 'x', rutas: [Motor.dijkstra(gNom, o, d, Motor.costoRiesgo)], factibles: [true] }];
@@ -168,8 +198,40 @@ prueba('Clases de Pasquill: día con sol fuerte y viento débil = A; noche despe
 prueba('El perfil vertical consume tiempo y batería en el destino', () => {
   const o = id(gNom, 'base_scer'), d = id(gNom, 'sinca_quintero');
   const ev = Motor.evaluarRuta(gNom, Motor.dijkstra(gNom, o, d, Motor.costoRiesgo));
-  assert.deepStrictEqual(ev.nivelesPerfil, cfg.perfil_vertical.niveles_m.filter((z) => z <= gNom.derivados.zMisionM));
+  assert.strictEqual(JSON.stringify(ev.nivelesPerfil), JSON.stringify(cfg.perfil_vertical.niveles_m.filter((z) => z <= gNom.derivados.zMisionM).sort((a, b) => a - b)));
   assert(ev.tDestinoS > cfg.uav.t_hover_s);
+});
+prueba('El ascenso del terreno suma tiempo y batería: (ascenso + descenso) / v_ascenso', () => {
+  const g = Motor.construirGrafo(datos, cfg, NOMINAL);
+  const r = Motor.dijkstra(g, id(g, 'base_scer'), id(g, 'sinca_la_greda'), Motor.costoRiesgo);
+  const ev = Motor.evaluarRuta(g, r);
+  let asc = 0, desc = 0;
+  for (let i = 0; i < r.nodos.length - 1; i++) { const d = g.nodos[r.nodos[i + 1]].elevacion - g.nodos[r.nodos[i]].elevacion; if (d > 0) asc += d; else desc -= d; }
+  assert(cerca(ev.ascensoM, asc, 1e-9) && cerca(ev.descensoM, desc, 1e-9));
+  assert(cerca(ev.tAscensoS, (asc + desc) / cfg.uav.velocidad_ascenso_ms, 1e-9));
+  const sinAscenso = (2 * ev.tVueloS + ev.tDestinoS) / 60 / g.derivados.autonomiaUtilMin;
+  assert(ev.fraccionBateria > sinAscenso && cerca(ev.fraccionBateria - sinAscenso, ev.tAscensoS / 60 / g.derivados.autonomiaUtilMin, 1e-9));
+});
+prueba('C1: el perfil vertical se mide en ascenso (niveles ordenados de menor a mayor)', () => {
+  const p = Motor.costoPerfil(cfg, 120);
+  assert.strictEqual(p.orden, 'ascenso');
+  assert.strictEqual(JSON.stringify(p.niveles), JSON.stringify([...p.niveles].sort((a, b) => a - b)));
+});
+prueba('C4: R(P) = R_vuelo · R_medición', () => {
+  const gObs = Motor.construirGrafo(datos, cfg, {});
+  const ev = Motor.evaluarRuta(gObs, Motor.dijkstra(gObs, id(gObs, 'base_scer'), id(gObs, 'sinca_quintero'), Motor.costoRiesgo));
+  assert(cerca(ev.resiliencia, ev.resilienciaVuelo * ev.resilienciaMedicion, 1e-12));
+  assert(ev.resilienciaMedicion < 1, 'en el escenario observado la humedad afecta la medición');
+});
+prueba('C5: una ruta a sotavento acumula exposición a la pluma; una a barlovento no', () => {
+  const met = { dirDesde: 225, u10: 4, clase: 'C', hMix: 300 };
+  const F = Motor.fuentesEmision(datos, cfg);
+  const s = F[0].coord;
+  const haciaNE = [[s[0] + 0.002, s[1] + 0.002], [s[0] + 0.02, s[1] + 0.02]];
+  const haciaSO = [[s[0] - 0.002, s[1] - 0.002], [s[0] - 0.02, s[1] - 0.02]];
+  const cRef = Motor.concentracionReferencia(F, [s[0] - 0.05, s[1] - 0.05, s[0] + 0.05, s[1] + 0.05], 120, met);
+  assert(Motor.valorMedicion(F, haciaNE, 120, met, cRef).kmPluma > 0);
+  assert.strictEqual(Motor.valorMedicion(F, haciaSO, 120, met, cRef).kmPluma, 0);
 });
 prueba('T4: punto de no retorno = (L_max − L(P2)) / 2', () => {
   const r = Motor.rutasDisimiles(gCont, id(gCont, 'base_scer'), id(gCont, 'sinca_la_greda'));
