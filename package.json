@@ -16,6 +16,7 @@
     "sensibilidad:lmax": "node experimentos/sensibilidad_lmax.cjs",
     "aleatorios": "node experimentos/contingencias_aleatorias.cjs --focos 1000 --n 2000 && node experimentos/cifras_paper.cjs",
     "sensibilidad:k": "node experimentos/contingencias_aleatorias.cjs --focos 400 --n 2000 --k 3 && node experimentos/contingencias_aleatorias.cjs --focos 400 --n 2000 --k 5 && node experimentos/contingencias_aleatorias.cjs --focos 400 --n 2000 --k 6 && node experimentos/cifras_paper.cjs",
+    "kosior": "node experimentos/comparacion_kosior.cjs && node experimentos/cifras_paper.cjs",
     "datos:sinca": "python experimentos/descargar_sinca.py",
     "test:pgrouting": "node tests/test_pgrouting.cjs",
     "auditar:paper": "node tests/auditar_paper.cjs"

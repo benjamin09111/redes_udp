@@ -65,6 +65,7 @@ Las cifras de los experimentos aleatorios entran al texto mediante macros genera
 | Líneas base T1h y T3k2 (Tablas III y IV), diseño factorial, criterio de Akgün | `npm run ablacion` | `ablacion_t4.{csv,json,md}` |
 | Tabla V y Fig. 3: 1000 incendios aleatorios (≈20 min) | `npm run aleatorios` | `contingencias_aleatorias.*`, `focos_mapa.csv`, `cifras_aleatorias.tex` |
 | Tabla VI: sensibilidad a k = 3, 5, 6 (≈30 min) | `npm run sensibilidad:k` | `contingencias_aleatorias_k{3,5,6}.*` |
+| Comparación con el paper base: respaldo preparado frente al replanteo en vuelo de Kosior et al. (Sección VI-D) | `npm run kosior` | `comparacion_kosior.{json,md}` |
 | Sensibilidad a λ_f y a los parámetros sin fuente | `npm run sensibilidad` | `sensibilidad_lambda.*`, `sensibilidad_auxiliar.*` |
 | Sensibilidad a L_max | `npm run sensibilidad:lmax` | `sensibilidad_lmax.*` |
 | Niveles del perfil vertical (modelo de pluma) | `npm run tradeoff` | `tradeoff_altura.*`, `tradeoff_relieve.csv` |
@@ -182,7 +183,7 @@ Las cifras son probabilidades condicionales al modelo, no predicciones operacion
 - El modelo de pluma usa una emisión relativa igual para cada chimenea y terreno plano.
 - Las rutas no son un plan de vuelo autorizado.
 
-El detalle está en la Sección VI-F del paper.
+El detalle está en la Sección VI-G del paper.
 
 ---
 

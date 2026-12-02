@@ -69,6 +69,24 @@ L.push(`\\newcommand{\\PctMuestra}{${Math.round(100 * media(fr))}~\\%}`,
   `\\newcommand{\\PctMuestraRango}{${Math.round(100 * Math.min(...fr))}--${Math.round(100 * Math.max(...fr))}~\\%}`,
   `\\newcommand{\\FallaMuestra}{${media(obs.map((f) => 1 - f.R_medicion_P1)).toFixed(3).replace('.', '{,}')}}`,
   `\\newcommand{\\FallaTotal}{${media(obs.map((f) => 1 - f.R_P1)).toFixed(3).replace('.', '{,}')}}`);
+// Comparación con el paper base (Kosior et al.): respaldo preparado frente a replanteo en vuelo.
+const kos = J('comparacion_kosior.json');
+const kc = kos.focos.contrastes, ke = kos.focos.exito;
+const difEsc = Object.values(kos.escenarios).map((r) => r.respaldo - r.replanteo);
+L.push(`\\newcommand{\\KosUnica}{${(ke.unica).toFixed(3).replace('.', '{,}')}}`,
+  `\\newcommand{\\KosRespaldo}{${(ke.respaldo).toFixed(3).replace('.', '{,}')}}`,
+  `\\newcommand{\\KosReplanteo}{${(ke.replanteo).toFixed(3).replace('.', '{,}')}}`,
+  `\\newcommand{\\KosGanaRepl}{${pt(kc.replanteo_vs_unica.media)}}`,
+  `\\newcommand{\\KosGanaResp}{${pt(kc.respaldo_vs_unica.media)}}`,
+  `\\newcommand{\\KosDif}{${pt(kc.respaldo_vs_replanteo.media)}}`,
+  `\\newcommand{\\KosDifICinf}{${pt(kc.respaldo_vs_replanteo.ic95[0])}}`,
+  `\\newcommand{\\KosDifICsup}{${pt(kc.respaldo_vs_replanteo.ic95[1])}}`,
+  `\\newcommand{\\KosDifTcuatro}{${pt(kc.t4_vs_replanteo.media)}}`,
+  `\\newcommand{\\KosDifEscMin}{${pt(Math.max(...difEsc))}}`,
+  `\\newcommand{\\KosDifEscMax}{${pt(Math.min(...difEsc))}}`,
+  `\\newcommand{\\KosRecupera}{${pc(kc.respaldo_vs_unica.media / kc.replanteo_vs_unica.media)}}`,
+  `\\newcommand{\\KosFracRepl}{${pc(ke.frac_replanteo)}}`,
+  `\\newcommand{\\KosFocos}{${kos.focos.activos}}`);
 const porK = Object.fromEntries(ks.map((x) => [x.k_vecinos, x]));
 const nk = ['', '', '', 'Tres', 'Cuatro', 'Cinco', 'Seis'];
 Object.entries(porK).forEach(([k, x]) => {
