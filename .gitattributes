@@ -1,0 +1,5 @@
+# Saltos de línea LF en todos los archivos de texto: los scripts leen CSV/MD línea a línea
+* text=auto eol=lf
+*.png binary
+*.pdf binary
+*.wasm binary
