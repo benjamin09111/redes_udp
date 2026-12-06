@@ -30,9 +30,16 @@ const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ?
 const N_FIJO = arg('n', cfg.simulacion.n_experimentos);
 const N_FOCO = arg('n-focos', 2000);
 const SEM = cfg.simulacion.semilla >>> 0;
-const RADIOS = cfg.simulacion.radios_zonales_m;
+// Sensibilidad a los radios supuestos: --escala-zonal (eventos circulares de 180/450/1000 m), --escala-incendio
+// (exclusión de 180 m y humo de 300 m del foco), --solo-fijos (omite los focos aleatorios) y --sufijo del archivo.
+const ESC_Z = arg('escala-zonal', 1), ESC_I = arg('escala-incendio', 1);
+const SOLO_FIJOS = process.argv.includes('--solo-fijos');
+const SUF = process.argv.includes('--sufijo') ? process.argv[process.argv.indexOf('--sufijo') + 1] : '';
+const RADIOS = cfg.simulacion.radios_zonales_m.map((r) => r * ESC_Z);
+cfg.contingencia.radio_m *= ESC_I;
+cfg.contingencia.radio_penalizacion_m *= ESC_I;
 const UMBRAL = 0.01;
-const POL = ['unica', 'respaldo', 't4', 'replanteo'];
+const POL = ['unica', 'respaldo', 't4', 't4r', 't4_i', 't4r_i', 'replanteo'];
 const MET = cargarDatos.meteorologiaTipica();
 
 // Uniforme determinista en [0, 1) para (escenario k, clave j): mezcla tipo splitmix32.
@@ -70,12 +77,13 @@ function evaluarGrafo(g, N) {
   const planes = sinca.map((n) => {
     const w = dosRutas(g, o, n.id);
     const t4 = Motor.rutasDisimiles(g, o, n.id, { criterio: 'rpar' }).rutas;
+    const t4r = Motor.rutasDisimiles(g, o, n.id, { criterio: 'rreac' }).rutas;
     const prep = (rutas) => {
       if (!rutas.length || !factible(g, rutas[0])) return null;
       const t = { rutas, factibles: rutas.map((r) => factible(g, r)) };
-      return { p1: rutas[0].pasos.map((p) => idx.get(p.arista.id)), p2: rutas[1] ? rutas[1].pasos.map((p) => idx.get(p.arista.id)) : [], rx: Motor_prepararReactivo(g, t) };
+      return { p1: rutas[0].pasos.map((p) => idx.get(p.arista.id)), p2: rutas[1] ? rutas[1].pasos.map((p) => idx.get(p.arista.id)) : [], p2ok: !!rutas[1] && t.factibles[1], rx: Motor_prepararReactivo(g, t) };
     };
-    return { destino: n.id, w: prep(w), t4: prep(t4), P1: w.length && factible(g, w[0]) ? w[0] : null };
+    return { destino: n.id, w: prep(w), t4: prep(t4), t4r: prep(t4r), P1: w.length && factible(g, w[0]) ? w[0] : null };
   });
 
   for (let k = 0; k < N; k++) {
@@ -93,6 +101,11 @@ function evaluarGrafo(g, N) {
         if (exitoReactivo(pl.w.rx, pl.w.p1, pl.w.p2, cae)) suma.respaldo++;
       }
       if (pl.t4 && exitoReactivo(pl.t4.rx, pl.t4.p1, pl.t4.p2, cae)) suma.t4++;
+      if (pl.t4r && exitoReactivo(pl.t4r.rx, pl.t4r.p1, pl.t4r.p2, cae)) suma.t4r++;
+      // Conmutación ideal (información perfecta antes del despegue): P1 intacta o P2 válida e intacta.
+      const ideal = (x) => x.p1.every((i) => !cae(i)) || (x.p2ok && x.p2.every((i) => !cae(i)));
+      if (pl.t4 && ideal(pl.t4)) suma.t4_i++;
+      if (pl.t4r && ideal(pl.t4r)) suma.t4r_i++;
       if (pl.P1) {
         // Replanteo en vuelo (Kosior): sigue la ruta y recalcula al descubrir una arista caída.
         const conocidas = new Set();
@@ -154,6 +167,13 @@ for (const [clave, esc] of Object.entries(cfg.escenarios)) {
   console.error(`  ${clave}: ${JSON.stringify(salida.escenarios[clave])} · ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 }
 
+if (SOLO_FIJOS) {
+  const dirS = path.join(RAIZ, 'IEEE_paper', 'resultados');
+  salida.escala = { zonal: ESC_Z, incendio: ESC_I };
+  fs.writeFileSync(path.join(dirS, `comparacion_kosior${SUF}.json`), JSON.stringify(salida, null, 1));
+  console.log(JSON.stringify(salida.escenarios, null, 1));
+  process.exit(0);
+}
 // 2) Focos aleatorios activos (los mismos del experimento principal).
 const csv = fs.readFileSync(path.join(RAIZ, 'IEEE_paper', 'resultados', 'contingencias_aleatorias.csv'), 'utf8').trim().split('\n');
 const cab = csv[0].split(',');
@@ -180,6 +200,9 @@ salida.focos = {
     respaldo_vs_unica: contraste('unica', 'respaldo'),
     respaldo_vs_replanteo: contraste('replanteo', 'respaldo'),
     t4_vs_replanteo: contraste('replanteo', 't4'),
+    t4r_vs_t4_reactiva: contraste('t4', 't4r'),
+    t4r_vs_respaldo_reactiva: contraste('respaldo', 't4r'),
+    t4r_vs_t4_ideal: contraste('t4_i', 't4r_i'),
   },
 };
 
@@ -188,9 +211,9 @@ fs.writeFileSync(path.join(dir, 'comparacion_kosior.json'), JSON.stringify(salid
 const f4 = (x) => (x >= 0 ? '+' : '') + x.toFixed(4), pc = (x) => `${(100 * x).toFixed(0)} %`;
 const md = ['# Respaldo preparado frente al replanteo en vuelo (paper base, Kosior et al. 2024)\n',
   `MC zonal con detección al llegar. Escenarios fijos: N = ${N_FIJO}; focos aleatorios activos: ${focos.length}, N = ${N_FOCO} por foco. Semilla ${SEM}.\n`,
-  '## Éxito medio sobre 8 estaciones\n', '| Escenario | Ruta única (T3-k1) | Respaldo (T3k2) | T4 | Replanteo en vuelo | Misiones que replanifican |', '|---|---:|---:|---:|---:|---:|',
-  ...Object.entries(salida.escenarios).map(([k, r]) => `| ${k} | ${r.unica.toFixed(4)} | ${r.respaldo.toFixed(4)} | ${r.t4.toFixed(4)} | ${r.replanteo.toFixed(4)} | ${pc(r.frac_replanteo)} |`),
-  `| focos aleatorios (media) | ${salida.focos.exito.unica.toFixed(4)} | ${salida.focos.exito.respaldo.toFixed(4)} | ${salida.focos.exito.t4.toFixed(4)} | ${salida.focos.exito.replanteo.toFixed(4)} | ${pc(salida.focos.exito.frac_replanteo)} |`,
+  '## Éxito medio sobre 8 estaciones\n', '| Escenario | Ruta única (T3-k1) | Respaldo (T3k2) | T4 | T4r (selección con no retorno) | T4 ideal | T4r ideal | Replanteo en vuelo | Misiones que replanifican |', '|---|---:|---:|---:|---:|---:|---:|---:|---:|',
+  ...Object.entries(salida.escenarios).map(([k, r]) => `| ${k} | ${r.unica.toFixed(4)} | ${r.respaldo.toFixed(4)} | ${r.t4.toFixed(4)} | ${r.t4r.toFixed(4)} | ${r.t4_i.toFixed(4)} | ${r.t4r_i.toFixed(4)} | ${r.replanteo.toFixed(4)} | ${pc(r.frac_replanteo)} |`),
+  `| focos aleatorios (media) | ${salida.focos.exito.unica.toFixed(4)} | ${salida.focos.exito.respaldo.toFixed(4)} | ${salida.focos.exito.t4.toFixed(4)} | ${salida.focos.exito.t4r.toFixed(4)} | ${salida.focos.exito.t4_i.toFixed(4)} | ${salida.focos.exito.t4r_i.toFixed(4)} | ${salida.focos.exito.replanteo.toFixed(4)} | ${pc(salida.focos.exito.frac_replanteo)} |`,
   '\n## Contrastes pareados sobre focos aleatorios (b − a)\n', '| Contraste | Media [IC 95 %] | P5 | P50 | P95 | > +1 pt | < −1 pt |', '|---|---|---:|---:|---:|---:|---:|',
   ...Object.entries(salida.focos.contrastes).map(([k, r]) => `| ${k} | ${f4(r.media)} [${f4(r.ic95[0])}, ${f4(r.ic95[1])}] | ${f4(r.p5)} | ${f4(r.p50)} | ${f4(r.p95)} | ${pc(r.frac_gana)} | ${pc(r.frac_pierde)} |`),
 ];

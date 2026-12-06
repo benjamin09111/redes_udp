@@ -1,0 +1,43 @@
+{
+ "n_fijo": 20000,
+ "n_foco": 2000,
+ "semilla": 2026,
+ "umbral_practico": 0.01,
+ "escenarios": {
+  "nominal": {
+   "unica": 0.7036375,
+   "respaldo": 0.722,
+   "t4": 0.7215,
+   "t4r": 0.72151875,
+   "t4_i": 0.74175,
+   "t4r_i": 0.738625,
+   "replanteo": 0.76586875,
+   "frac_replanteo": 0.1713625
+  },
+  "observado": {
+   "unica": 0.55458125,
+   "respaldo": 0.6069,
+   "t4": 0.60245625,
+   "t4r": 0.602325,
+   "t4_i": 0.63331875,
+   "t4r_i": 0.62686875,
+   "replanteo": 0.66759375,
+   "frac_replanteo": 0.19541875
+  },
+  "contingencia": {
+   "unica": 0.61864375,
+   "respaldo": 0.6355125,
+   "t4": 0.63314375,
+   "t4r": 0.63314375,
+   "t4_i": 0.64385,
+   "t4r_i": 0.64385,
+   "replanteo": 0.66825,
+   "frac_replanteo": 0.13135625
+  }
+ },
+ "focos": null,
+ "escala": {
+  "zonal": 2,
+  "incendio": 1
+ }
+}

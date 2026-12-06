@@ -66,6 +66,8 @@ Las cifras de los experimentos aleatorios entran al texto mediante macros genera
 | Tabla V y Fig. 3: 1000 incendios aleatorios (≈20 min) | `npm run aleatorios` | `contingencias_aleatorias.*`, `focos_mapa.csv`, `cifras_aleatorias.tex` |
 | Tabla VI: sensibilidad a k = 3, 5, 6 (≈30 min) | `npm run sensibilidad:k` | `contingencias_aleatorias_k{3,5,6}.*` |
 | Comparación con el paper base: respaldo preparado frente al replanteo en vuelo de Kosior et al. (Sección VI-D) | `npm run kosior` | `comparacion_kosior.{json,md}` |
+| Geometría de la pluma: alcance vertical (sensibilidad a la elevación de la pluma) y ancho frente a la distancia entre estaciones | `npm run pluma` | `pluma_geometria.{json,md}` |
+| Sensibilidad a los radios supuestos (eventos zonales e incendio ×0,5 y ×2) | `node experimentos/comparacion_kosior.cjs --solo-fijos --escala-zonal 2 --sufijo _z2` (ídem `0.5`/`_z05`, `--escala-incendio`/`_i05`,`_i2`) | `comparacion_kosior_{z05,z2,i05,i2}.json` |
 | Sensibilidad a λ_f y a los parámetros sin fuente | `npm run sensibilidad` | `sensibilidad_lambda.*`, `sensibilidad_auxiliar.*` |
 | Sensibilidad a L_max | `npm run sensibilidad:lmax` | `sensibilidad_lmax.*` |
 | Niveles del perfil vertical (modelo de pluma) | `npm run tradeoff` | `tradeoff_altura.*`, `tradeoff_relieve.csv` |

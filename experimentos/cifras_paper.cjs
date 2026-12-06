@@ -87,6 +87,27 @@ L.push(`\\newcommand{\\KosUnica}{${(ke.unica).toFixed(3).replace('.', '{,}')}}`,
   `\\newcommand{\\KosRecupera}{${pc(kc.respaldo_vs_unica.media / kc.replanteo_vs_unica.media)}}`,
   `\\newcommand{\\KosFracRepl}{${pc(ke.frac_replanteo)}}`,
   `\\newcommand{\\KosFocos}{${kos.focos.activos}}`);
+// Selección del respaldo con el punto de no retorno (T4r) y sensibilidad a los radios supuestos.
+const t4r = kc.t4r_vs_t4_reactiva;
+L.push(`\\newcommand{\\KosTcuatroRMedia}{${pt(t4r.media, 2)}}`, `\\newcommand{\\KosTcuatroRICinf}{${pt(t4r.ic95[0], 2)}}`, `\\newcommand{\\KosTcuatroRICsup}{${pt(t4r.ic95[1], 2)}}`,
+  `\\newcommand{\\KosTcuatroRGana}{${pc(t4r.frac_gana)}}`);
+const variantesRad = [kos, ...['_z05', '_z2', '_i05', '_i2'].map((s) => { try { return J(`comparacion_kosior${s}.json`); } catch { return null; } }).filter(Boolean)];
+const dif = (f) => variantesRad.flatMap((v) => Object.values(v.escenarios).map(f));
+const redR = dif((r) => r.respaldo - r.unica), selR = dif((r) => r.t4 - r.respaldo), repR = dif((r) => r.replanteo - r.respaldo);
+L.push(`\\newcommand{\\RadRedMin}{${pt(Math.min(...redR))}}`, `\\newcommand{\\RadRedMax}{${pt(Math.max(...redR))}}`,
+  `\\newcommand{\\RadSelMin}{${pt(Math.min(...selR))}}`, `\\newcommand{\\RadSelMax}{${pt(Math.max(...selR))}}`,
+  `\\newcommand{\\RadReplMin}{${pt(Math.min(...repR))}}`, `\\newcommand{\\RadReplMax}{${pt(Math.max(...repR))}}`);
+// Geometría de la pluma modelada (alcance vertical y ancho): experimentos/pluma_geometria.cjs.
+const pg = J('pluma_geometria.json');
+const alc = Object.fromEntries(pg.sensibilidad_elevacion_pluma.map((r) => [r.dh, r]));
+const km1 = (m) => (m / 1000).toFixed(1).replace('.', ',');
+const fwD = pg.anchos.map((a) => a.fwhm_m.D), razon = pg.anchos.map((a) => a.razon_fwhm_D_vecino), vec = pg.anchos.map((a) => a.vecino_m);
+L.push(`\\newcommand{\\PlSobreCero}{${(100 - alc[0].pct_alcanzable).toFixed(1).replace('.', ',')}~\\%}`,
+  ...[[0, 'Cero'], [50, 'Cincuenta'], [100, 'Cien'], [200, 'Doscientos']].map(([d, n]) => `\\newcommand{\\PlAlc${n}}{${alc[d].pct_alcanzable.toFixed(1).replace('.', ',')}~\\%}`),
+  `\\newcommand{\\PlFwhmMin}{${km1(Math.min(...fwD))}}`, `\\newcommand{\\PlFwhmMax}{${km1(Math.max(...fwD))}}`,
+  `\\newcommand{\\PlRazonMin}{${Math.round(100 * Math.min(...razon))}}`, `\\newcommand{\\PlRazonMax}{${Math.round(100 * Math.max(...razon))}}`,
+  `\\newcommand{\\PlVecMin}{${km1(Math.min(...vec))}}`, `\\newcommand{\\PlVecMax}{${km1(Math.max(...vec))}}`,
+  `\\newcommand{\\PlCasosPluma}{${pg.casos_con_pluma.toLocaleString('en-US').replace(',', '\\,')}}`);
 const porK = Object.fromEntries(ks.map((x) => [x.k_vecinos, x]));
 const nk = ['', '', '', 'Tres', 'Cuatro', 'Cinco', 'Seis'];
 Object.entries(porK).forEach(([k, x]) => {

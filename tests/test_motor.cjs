@@ -157,6 +157,27 @@ prueba('Conmutación ejecutable: nunca supera a la ideal y respeta L(P2) + 2d �
   assert(mc.t4.exitoReactivo <= mc.t4.exito + 1e-12, `${mc.t4.exitoReactivo} > ${mc.t4.exito}`);
   assert(mc.t4.exitoReactivo > 0);
 });
+prueba('Confiabilidad reactiva analítica del par coincide con Monte Carlo y no supera a la ideal', () => {
+  ['sinca_la_greda', 'sinca_ventanas', 'sinca_loncura'].forEach((c) => {
+    const o = id(gNom, 'base_scer'), d = id(gNom, c);
+    const ak = Motor.rutasDisimiles(gNom, o, d);
+    if (ak.rutas.length < 2) return;
+    const Lmax = gNom.derivados.alcanceMaxIdaM;
+    const Rr = Motor.resilienciaReactivaPar(ak.rutas[0], ak.rutas[1], Lmax);
+    const Ri = Motor.resilienciaPar(ak.rutas[0], ak.rutas[1]).R;
+    assert(Rr <= Ri + 1e-12, `${c}: reactiva ${Rr} > ideal ${Ri}`);
+    const mc = Motor.monteCarlo(gNom, [{ id: 't4', rutas: ak.rutas, factibles: [true, true] }], 100000, 11);
+    const sd = Math.sqrt(Rr * (1 - Rr) / 100000);
+    assert(Math.abs(mc.t4.exitoReactivo - Rr) <= 4 * sd + 1e-3, `${c}: analítica ${Rr.toFixed(4)} vs MC ${mc.t4.exitoReactivo.toFixed(4)}`);
+  });
+});
+prueba('Criterio rreac devuelve un par válido dentro de L_max', () => {
+  const o = id(gNom, 'base_scer'), d = id(gNom, 'sinca_la_greda');
+  const ak = Motor.rutasDisimiles(gNom, o, d, { criterio: 'rreac' });
+  assert.strictEqual(ak.criterio, 'rreac');
+  assert(ak.rutas.length >= 1);
+  ak.rutas.forEach((r) => assert(r.pasos.reduce((s, p) => s + p.arista.L, 0) <= gNom.derivados.alcanceMaxIdaM + 1e-6));
+});
 prueba('Misma semilla, mismo resultado (reproducibilidad)', () => {
   const o = id(gNom, 'base_scer'), d = id(gNom, 'sinca_ventanas');
   const t = [{ id: 'x', rutas: [Motor.dijkstra(gNom, o, d, Motor.costoRiesgo)], factibles: [true] }];

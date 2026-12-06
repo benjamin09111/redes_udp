@@ -1,0 +1,168 @@
+{
+ "casos_estacion_hora": 49384,
+ "casos_con_pluma": 12457,
+ "sensibilidad_elevacion_pluma": [
+  {
+   "dh": 0,
+   "total": 49384,
+   "sin_pluma": 36927,
+   "solo_sobre_120": 9,
+   "nucleo_sobre_120": 47,
+   "alcanzable": 12401,
+   "con_pluma": 12457,
+   "pct_solo_sobre_120": 0.1,
+   "pct_nucleo_sobre_120": 0.4,
+   "pct_alcanzable": 99.6
+  },
+  {
+   "dh": 50,
+   "total": 49384,
+   "sin_pluma": 36977,
+   "solo_sobre_120": 712,
+   "nucleo_sobre_120": 1334,
+   "alcanzable": 10361,
+   "con_pluma": 12407,
+   "pct_solo_sobre_120": 5.7,
+   "pct_nucleo_sobre_120": 10.8,
+   "pct_alcanzable": 83.5
+  },
+  {
+   "dh": 100,
+   "total": 49384,
+   "sin_pluma": 37000,
+   "solo_sobre_120": 2380,
+   "nucleo_sobre_120": 3481,
+   "alcanzable": 6523,
+   "con_pluma": 12384,
+   "pct_solo_sobre_120": 19.2,
+   "pct_nucleo_sobre_120": 28.1,
+   "pct_alcanzable": 52.7
+  },
+  {
+   "dh": 200,
+   "total": 49384,
+   "sin_pluma": 37028,
+   "solo_sobre_120": 5876,
+   "nucleo_sobre_120": 3561,
+   "alcanzable": 2919,
+   "con_pluma": 12356,
+   "pct_solo_sobre_120": 47.6,
+   "pct_nucleo_sobre_120": 28.8,
+   "pct_alcanzable": 23.6
+  }
+ ],
+ "anchos": [
+  {
+   "estacion": "Estación SINCA Puchuncaví",
+   "distancia_fuente_m": 7699,
+   "fwhm_m": {
+    "C": 1499,
+    "D": 1090,
+    "E": 818
+   },
+   "vecino_m": 4512,
+   "razon_fwhm_D_vecino": 0.24
+  },
+  {
+   "estacion": "Estación SINCA Campiche",
+   "distancia_fuente_m": 3187,
+   "fwhm_m": {
+    "C": 719,
+    "D": 523,
+    "E": 392
+   },
+   "vecino_m": 2564,
+   "razon_fwhm_D_vecino": 0.2
+  },
+  {
+   "estacion": "Estación SINCA Ventanas",
+   "distancia_fuente_m": 736,
+   "fwhm_m": {
+    "C": 184,
+    "D": 134,
+    "E": 100
+   },
+   "vecino_m": 947,
+   "razon_fwhm_D_vecino": 0.14
+  },
+  {
+   "estacion": "Estación SINCA La Greda",
+   "distancia_fuente_m": 699,
+   "fwhm_m": {
+    "C": 175,
+    "D": 127,
+    "E": 95
+   },
+   "vecino_m": 947,
+   "razon_fwhm_D_vecino": 0.13
+  },
+  {
+   "estacion": "Estación SINCA Quintero",
+   "distancia_fuente_m": 4905,
+   "fwhm_m": {
+    "C": 1041,
+    "D": 757,
+    "E": 568
+   },
+   "vecino_m": 1736,
+   "razon_fwhm_D_vecino": 0.44
+  },
+  {
+   "estacion": "Estación SINCA Centro Quintero",
+   "distancia_fuente_m": 4330,
+   "fwhm_m": {
+    "C": 937,
+    "D": 681,
+    "E": 511
+   },
+   "vecino_m": 1736,
+   "razon_fwhm_D_vecino": 0.39
+  },
+  {
+   "estacion": "Estación SINCA Loncura",
+   "distancia_fuente_m": 1298,
+   "fwhm_m": {
+    "C": 316,
+    "D": 230,
+    "E": 173
+   },
+   "vecino_m": 1395,
+   "razon_fwhm_D_vecino": 0.16
+  },
+  {
+   "estacion": "Estación SINCA Sur",
+   "distancia_fuente_m": 1548,
+   "fwhm_m": {
+    "C": 373,
+    "D": 271,
+    "E": 203
+   },
+   "vecino_m": 1395,
+   "razon_fwhm_D_vecino": 0.19
+  }
+ ],
+ "separacion_vecino_mediana_m": 1565,
+ "separacion_pares_mediana_m": 6209,
+ "chimeneas_activas": [
+  {
+   "nombre": "Chimenea Central Campiche (AES Andes)",
+   "altura_m": 140
+  },
+  {
+   "nombre": "Chimenea Complejo Ventanas #3",
+   "altura_m": 120
+  },
+  {
+   "nombre": "Chimenea Complejo Ventanas #2",
+   "altura_m": 115
+  },
+  {
+   "nombre": "Chimenea Complejo Ventanas #1",
+   "altura_m": 110
+  },
+  {
+   "nombre": "Chimenea Central Quintero #1 (Enel / Nehuenco)",
+   "altura_m": 75
+  }
+ ]
+}

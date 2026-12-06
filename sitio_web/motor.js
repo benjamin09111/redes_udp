@@ -694,6 +694,38 @@
     };
   }
 
+  // Probabilidad de éxito del par con la política reactiva (detección al llegar, regla L(P2) + 2x <= L_max),
+  // exacta bajo fallas independientes por arista (la misma regla que `exitoReactivo` aplica en Monte Carlo).
+  // El UAV vuela P1; si la primera arista caída es la i-ésima y está después del tramo común, vuelve al nodo de
+  // divergencia y sigue por P2, lo que exige L(P2) + 2x <= L_max y que P2 esté intacta. Las aristas de P2
+  // que P1 ya recorrió sin caída sobreviven con certeza; la que cayó, no; las demás son independientes.
+  function resilienciaReactivaPar(r1, r2, LmaxM) {
+    const S = (a) => 1 - pFallaMuestreo(a);
+    const ids1 = r1.pasos.map((p) => p.arista.id);
+    const s1 = r1.pasos.map((p) => S(p.arista));
+    let k = 0;
+    while (k < r1.nodos.length && k < r2.nodos.length && r1.nodos[k] === r2.nodos[k]) k++;
+    const comunes = Math.max(0, k - 1);
+    const acum = [0];
+    r1.pasos.forEach((p) => acum.push(acum[acum.length - 1] + p.arista.L));
+    const L2 = r2.pasos.reduce((x, p) => x + p.arista.L, 0);
+    let previa = 1; // probabilidad de que P1[0..i-1] sobreviva
+    let R = 0;
+    for (let i = 0; i < r1.pasos.length; i++) {
+      if (i >= comunes && L2 + 2 * (acum[i] - acum[comunes]) <= LmaxM) {
+        const antes = new Set(ids1.slice(0, i));
+        let p2 = 1;
+        r2.pasos.forEach((q) => {
+          if (antes.has(q.arista.id)) return;
+          p2 *= q.arista.id === ids1[i] ? 0 : S(q.arista);
+        });
+        R += previa * (1 - s1[i]) * p2;
+      }
+      previa *= s1[i];
+    }
+    return R + previa; // + P1 intacta
+  }
+
   /**
    * Genera candidatas con M iteraciones de penalización multiplicativa (factor p) sobre W(e),
    * filtra por autonomía y tolerancia de costo, y elige como alternativa la candidata con mayor
@@ -727,17 +759,21 @@
     //   'dbuf'      máxima disimilitud de buffers (Akgün et al.: dispersión espacial pura)
     //   'rpar'      máxima resiliencia analítica del par R(P1, P2)
     //   'rpar_dmin' máxima R(P1, P2) entre las candidatas con D_buf ≥ d_buf_minimo (si no hay, máxima D_buf)
+    //   'rreac'     máxima probabilidad de éxito con la política reactiva (considera el punto de no retorno)
     const criterio = opciones.criterio || alg.criterio_p2 || 'dbuf';
     const evaluadas = admisibles.map((c) => ({
       c,
       D: disimilitudBuffer(bufP, celdasBuffer(coordenadasRuta(grafo, c.ruta), alg.radio_buffer_m, marco)),
       par: resilienciaPar(primaria.ruta, c.ruta),
+      Rreac: criterio === 'rreac' ? resilienciaReactivaPar(primaria.ruta, c.ruta, der.alcanceMaxIdaM) : 0,
     }));
     const porD = (a, b) => (b.D > a.D + 1e-9 || (Math.abs(b.D - a.D) <= 1e-9 && b.par.R > a.par.R) ? b : a);
     const porR = (a, b) => (b.par.R > a.par.R + 1e-12 || (Math.abs(b.par.R - a.par.R) <= 1e-12 && b.D > a.D) ? b : a);
+    const porRreac = (a, b) => (b.Rreac > a.Rreac + 1e-12 || (Math.abs(b.Rreac - a.Rreac) <= 1e-12 && b.D > a.D) ? b : a);
     let mejor = null;
     if (evaluadas.length) {
       if (criterio === 'rpar') mejor = evaluadas.reduce(porR);
+      else if (criterio === 'rreac') mejor = evaluadas.reduce(porRreac);
       else if (criterio === 'rpar_dmin') {
         const conD = evaluadas.filter((x) => x.D >= alg.d_buf_minimo);
         mejor = conD.length ? conD.reduce(porR) : evaluadas.reduce(porD);
@@ -1124,7 +1160,7 @@
     haversineM, rumbo, distPuntoSegmentoM, puntoEnAnillo,
     derivarParametros, construirGrafo, dijkstra, evaluarRuta, coordenadasRuta, tablaProbabilidades,
     costoDistancia, costoRiesgo, lambdaEn, wEn,
-    rutasDistancia, formularMILP, resolverMILP, rutasDisimiles, resilienciaPar, disimilitudBuffer, celdasBuffer,
+    rutasDistancia, formularMILP, resolverMILP, rutasDisimiles, resilienciaPar, resilienciaReactivaPar, disimilitudBuffer, celdasBuffer,
     BRIGGS, sigmas, clasePasquill, coordViento, concentracion, perfilVertical, transecto, fuentesEmision, coefVariacion, costoPerfil, valorMedicion, concentracionReferencia,
     crearRng, sortearFallas, evaluarEscenario, monteCarlo, monteCarloZonal, wilson, nodoDivergencia, pFallaMuestreo,
   };
