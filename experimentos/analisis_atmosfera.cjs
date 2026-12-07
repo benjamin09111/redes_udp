@@ -221,7 +221,7 @@ resultado.capa_limite = {
   hmix_m: { p10: r3(cuantil(conBlh.map((m) => m.blh), 0.1)), p25: r3(cuantil(conBlh.map((m) => m.blh), 0.25)), mediana: r3(cuantil(conBlh.map((m) => m.blh), 0.5)), p75: r3(cuantil(conBlh.map((m) => m.blh), 0.75)), p90: r3(cuantil(conBlh.map((m) => m.blh), 0.9)) },
   pct_hmix_bajo_chimenea_mas_baja: r3((100 * conBlh.filter((m) => m.blh < Math.min(...alturasChim)).length) / conBlh.length),
   pct_hmix_bajo_chimenea_mas_alta: r3((100 * conBlh.filter((m) => m.blh < Math.max(...alturasChim)).length) / conBlh.length),
-  pct_zmision_limitada_por_hmix: r3((100 * conBlh.filter((m) => cfg.uav.fraccion_hmix * m.blh < cfg.uav.techo_legal_agl_m).length) / conBlh.length),
+  pct_hmix_bajo_techo_legal: r3((100 * conBlh.filter((m) => m.blh < cfg.uav.techo_legal_agl_m).length) / conBlh.length),
   clases_pasquill_pct: Object.fromEntries(Object.keys(Motor.BRIGGS).map((c) => [c, r3((100 * (clases[c] || 0)) / conBlh.length)])),
   alturas_chimeneas_m: alturasChim,
   viento_tipico,
@@ -325,7 +325,7 @@ const cl = resultado.capa_limite;
 L.push(`\n## C. Capa de mezcla (ERA5)\n\nh_mix: p10 ${cl.hmix_m.p10} m, mediana ${cl.hmix_m.mediana} m, p90 ${cl.hmix_m.p90} m (${cl.horas_con_hmix} horas).\n`);
 L.push(`- Horas con h_mix bajo la chimenea más baja (${Math.min(...cl.alturas_chimeneas_m)} m): **${cl.pct_hmix_bajo_chimenea_mas_baja} %**`);
 L.push(`- Horas con h_mix bajo la chimenea más alta (${Math.max(...cl.alturas_chimeneas_m)} m): **${cl.pct_hmix_bajo_chimenea_mas_alta} %**`);
-L.push(`- Horas en que la cota de vuelo queda limitada por 0,8·h_mix (< 120 m): **${cl.pct_zmision_limitada_por_hmix} %**`);
+L.push(`- Horas con h_mix bajo la cota legal de vuelo (${cfg.uav.techo_legal_agl_m} m): **${cl.pct_hmix_bajo_techo_legal} %**`);
 L.push(`- Viento típico: desde ${viento_tipico.dir_desde}° (${viento_tipico.frecuencia_pct} % de las horas), u10 mediana ${viento_tipico.u10_mediana} m/s, h_mix mediana ${viento_tipico.hmix_mediana} m, clase modal ${viento_tipico.clase_modal}`);
 L.push(`- Clases de Pasquill (%): ${Object.entries(cl.clases_pasquill_pct).map(([k, v]) => `${k} ${v}`).join(', ')}`);
 L.push(`\n## D. Eje Z: perfil vertical modelado en cada destino (promedio ${horas.length} h)\n\n| Destino | C(30)/C(${zRef}) | C(60)/C(${zRef}) | C(90)/C(${zRef}) | C(120)/C(${zRef}) | % horas con pluma | % horas C(altura) > 2·C(suelo) | % horas pluma sólo en altura |\n|---|---:|---:|---:|---:|---:|---:|---:|`);

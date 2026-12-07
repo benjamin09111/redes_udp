@@ -12,7 +12,6 @@
   },
   "algoritmo": {
     "beta": 20000.0,
-    "recompensa_muestreo_m": 200.0,
     "factor_w_minimo": 0.1,
     "factor_penalizacion_p": 4.0,
     "iteraciones_ipm": 30,
@@ -24,7 +23,9 @@
     "criterio_p2": "rpar",
     "d_buf_minimo": 0.3,
     "_doc_criterio_p2": "P2 = candidata admisible (L ≤ L_max, W ≤ (1+tolerancia)·W*) que maximiza R(P1,P2). Elegido por la ablación IEEE_paper/resultados/ablacion_t4.md frente a 'dbuf' (máxima disimilitud de buffers) y 'rpar_dmin'.",
-    "paso_exposicion_m": 50
+    "paso_exposicion_m": 50,
+    "recompensa_fraccion": 0.5,
+    "_doc_recompensa_fraccion": "B(e) = b·L(e)·f_cono(e): bonificación proporcional al largo del tramo que cae dentro del cono a sotavento de una fuente (b = recompensa_fraccion). Sustituye a la bonificación fija de 200 m por arista, que premiaba pasar por más aristas y no medir más pluma. Sensibilidad: IEEE_paper/resultados/sensibilidad_auxiliar.md."
   },
   "uav": {
     "modelo": "DJI Matrice 350 RTK",
@@ -36,13 +37,13 @@
     "alcance_max_ida_km": 10.5,
     "viento_max_ms": 12.0,
     "techo_legal_agl_m": 120.0,
-    "fraccion_hmix": 0.8,
     "h_mix_por_defecto_m": 400.0,
     "margen_vertical_obstaculo_m": 20.0,
     "limite_vlos_m": 500.0,
     "radio_colision_obstaculo_m": 50.0,
     "velocidad_ascenso_ms": 3.0,
-    "_doc_velocidad_ascenso_ms": "Supuesto: velocidad con que se convierte el ascenso del terreno en tiempo equivalente de vuelo. Es conservadora porque supone que el ascenso no se solapa con el avance horizontal. Su efecto se acota en IEEE_paper/resultados/sensibilidad_auxiliar.md."
+    "_doc_velocidad_ascenso_ms": "Supuesto: velocidad con que se convierte el ascenso del terreno en tiempo equivalente de vuelo. Es conservadora porque supone que el ascenso no se solapa con el avance horizontal. Su efecto se acota en IEEE_paper/resultados/sensibilidad_auxiliar.md.",
+    "_doc_techo": "Cota de tránsito z = techo legal (DAN 151, 120 m AGL). No se acopla a la capa de mezcla: el análisis de plumas (tradeoff_altura, pluma_geometria) se hace sobre la columna 0–120 m y declara qué parte de la pluma queda fuera de alcance."
   },
   "umbrales": {
     "densidad_urbana_hab_km2": 2500,
@@ -118,7 +119,9 @@
       180,
       450,
       1000
-    ]
+    ],
+    "eventos_zonales_media": 1.0,
+    "_doc_eventos_zonales_media": "Media de eventos zonales (circulares, desconocidos para el planificador) por misión; el número por escenario es Poisson. Supuesto sin fuente: se varía entre 0 y 2 en la sensibilidad."
   },
   "pluma": {
     "_doc": "Modelo gaussiano con reflexión en suelo y capa de mezcla. Emisión relativa igual para todas las chimeneas (no hay tasas de emisión horarias públicas por chimenea): los resultados son relativos y se escalan con la observación SINCA en superficie.",
@@ -156,5 +159,9 @@
       "humedad",
       "lluvia"
     ]
+  },
+  "politica_reactiva": {
+    "_doc": "Regla de no retorno de la conmutación reactiva. 'tiempo': el UAV puede volver al nodo de divergencia y seguir por P2 si el tiempo total (ida y regreso por P2, desvío de ida y vuelta, perfil vertical y ascensos) cabe en la autonomía útil (derivada del mismo modelo de tiempo que la factibilidad de la ruta). 'lmax': regla conservadora L(P2) + 2x <= L_max, que sólo se usa como sensibilidad.",
+    "regla_no_retorno": "tiempo"
   }
 }

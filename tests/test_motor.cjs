@@ -16,6 +16,9 @@ const NOMINAL = { activos: { incendio: false, viento: false, humedad: false, nie
 const CONTINGENCIA = { contingencia: true, activos: { humedad: false, niebla: false } };
 const gNom = Motor.construirGrafo(datos, cfg, NOMINAL);
 const gCont = Motor.construirGrafo(datos, cfg, CONTINGENCIA);
+// Escenario observado: todas las amenazas descargadas, con la meteorología típica (como en los experimentos).
+const METT = cargarDatos.meteorologiaTipica();
+const gObs = Motor.construirGrafo(datos, cfg, { activos: cfg.escenarios.observado.activos, hMixM: METT.hMix, viento: { dirDesde: METT.dirDesde, u10: METT.u10 } });
 const id = (g, code) => g.nodosPorCode[code].id;
 
 console.log('Fórmulas');
@@ -37,11 +40,24 @@ prueba('R(P) = exp(−Σλ·L_km) y coincide con Π(1 − P_falla(e))', () => {
   const prod = r.pasos.reduce((acc, { arista: a, sentido }) => acc * (1 - (sentido === 'UV' ? a.pFallaUV : a.pFallaVU)), 1);
   assert(cerca(ev.resiliencia, prod, 1e-12), `${ev.resiliencia} vs ${prod}`);
 });
-prueba('Cota de vuelo z = min(techo legal, f·h_mix)', () => {
-  const z = Math.min(cfg.uav.techo_legal_agl_m, cfg.uav.fraccion_hmix * cfg.uav.h_mix_por_defecto_m);
-  assert.strictEqual(gNom.derivados.zMisionM, z);
+prueba('Cota de vuelo = techo legal, sin depender de la capa de mezcla', () => {
+  assert.strictEqual(gNom.derivados.zMisionM, cfg.uav.techo_legal_agl_m);
   const gBajo = Motor.construirGrafo(datos, cfg, { ...NOMINAL, hMixM: 100 });
-  assert.strictEqual(gBajo.derivados.zMisionM, 80);
+  assert.strictEqual(gBajo.derivados.zMisionM, cfg.uav.techo_legal_agl_m);
+});
+prueba('Bonificación B(e) proporcional al largo dentro del cono y nunca mayor que b·L', () => {
+  const b = cfg.algoritmo.recompensa_fraccion;
+  gNom.aristas.forEach((a) => {
+    assert(cerca(a.recompensa, b * a.L * a.fraccionCono, 1e-9));
+    assert(a.recompensa <= b * a.L + 1e-9);
+  });
+  assert(gNom.aristas.some((a) => a.recompensa > 0));
+});
+prueba('Falla rodeable y de la muestra se combinan en la falla total de la arista', () => {
+  gObs.aristas.filter((a) => !a.bloqueada).forEach((a) => {
+    const total = 1 - (1 - a.pRodUV) * (1 - a.pMed);
+    assert(cerca(total, a.pFallaUV, 1e-12), `${a.id}: ${total} vs ${a.pFallaUV}`);
+  });
 });
 
 console.log('Dijkstra');
@@ -94,7 +110,7 @@ prueba('R(P1,P2) ≥ max(R(P1), R(P2)) y cumple la fórmula con tramo común', (
   const [e1, e2] = r.rutas.map((x) => Motor.evaluarRuta(gNom, x));
   const p = r.par;
   assert(p.R >= Math.max(e1.resiliencia, e2.resiliencia) - 1e-12);
-  assert(cerca(p.R, p.SC * (1 - (1 - p.S1) * (1 - p.S2)), 1e-12));
+  assert(cerca(p.R, p.SC * p.Mc * (p.S1 * p.M1 + (1 - p.S1) * p.S2 * p.M2), 1e-12));
 });
 prueba('D_buf: idéntica = 0, disjunta = 1', () => {
   const lat0 = -32.78;
@@ -147,7 +163,7 @@ prueba('Par con bloqueo: común bloqueado = 0; exclusivo bloqueado = S_C·S_2; a
   assert(b1 && !b2);
   const bloqueadaEnComun = comunes.some((a) => a.bloqueada);
   if (bloqueadaEnComun) assert.strictEqual(par.R, 0);
-  else assert(cerca(par.R, par.SC * par.S2, 1e-12) && par.S1 === 0);
+  else assert(cerca(par.R, par.SC * par.Mc * par.S2 * par.M2, 1e-12) && par.S1 === 0);
   assert.strictEqual(Motor.resilienciaPar(r1, r1).R, 0);       // ambas bloqueadas
 });
 prueba('Conmutación ejecutable: nunca supera a la ideal y respeta L(P2) + 2d ≤ L_max', () => {
@@ -162,14 +178,58 @@ prueba('Confiabilidad reactiva analítica del par coincide con Monte Carlo y no 
     const o = id(gNom, 'base_scer'), d = id(gNom, c);
     const ak = Motor.rutasDisimiles(gNom, o, d);
     if (ak.rutas.length < 2) return;
-    const Lmax = gNom.derivados.alcanceMaxIdaM;
-    const Rr = Motor.resilienciaReactivaPar(ak.rutas[0], ak.rutas[1], Lmax);
+    const Rr = Motor.resilienciaReactivaPar(gNom, ak.rutas[0], ak.rutas[1]);
     const Ri = Motor.resilienciaPar(ak.rutas[0], ak.rutas[1]).R;
     assert(Rr <= Ri + 1e-12, `${c}: reactiva ${Rr} > ideal ${Ri}`);
     const mc = Motor.monteCarlo(gNom, [{ id: 't4', rutas: ak.rutas, factibles: [true, true] }], 100000, 11);
     const sd = Math.sqrt(Rr * (1 - Rr) / 100000);
     assert(Math.abs(mc.t4.exitoReactivo - Rr) <= 4 * sd + 1e-3, `${c}: analítica ${Rr.toFixed(4)} vs MC ${mc.t4.exitoReactivo.toFixed(4)}`);
   });
+});
+prueba('Con falla de la muestra (observado) la analítica reactiva e ideal coinciden con Monte Carlo', () => {
+  ['sinca_la_greda', 'sinca_ventanas'].forEach((c) => {
+    const o = id(gObs, 'base_scer'), d = id(gObs, c);
+    const ak = Motor.rutasDisimiles(gObs, o, d);
+    if (ak.rutas.length < 2) return;
+    const Rr = Motor.resilienciaReactivaPar(gObs, ak.rutas[0], ak.rutas[1]);
+    const Ri = Motor.resilienciaPar(ak.rutas[0], ak.rutas[1]).R;
+    assert(Rr <= Ri + 1e-12);
+    const mc = Motor.monteCarlo(gObs, [{ id: 't4', rutas: ak.rutas, factibles: [true, true] }], 100000, 5);
+    const tol = (R) => 4 * Math.sqrt(R * (1 - R) / 100000) + 1e-3;
+    assert(Math.abs(mc.t4.exitoReactivo - Rr) <= tol(Rr), `${c}: reactiva ${Rr.toFixed(4)} vs MC ${mc.t4.exitoReactivo.toFixed(4)}`);
+    assert(Math.abs(mc.t4.exito - Ri) <= tol(Ri), `${c}: ideal ${Ri.toFixed(4)} vs MC ${mc.t4.exito.toFixed(4)}`);
+  });
+});
+prueba('La humedad no se rodea: un par sin tramo común no supera P(P2 sin falla de la muestra)', () => {
+  const o = id(gObs, 'base_scer'), d = id(gObs, 'sinca_ventanas');
+  const ak = Motor.rutasDisimiles(gObs, o, d);
+  if (ak.rutas.length < 2) return;
+  const p = Motor.resilienciaPar(ak.rutas[0], ak.rutas[1]);
+  // cota: la muestra sale de P1 o de P2, y cada una exige su propia supervivencia a la falla de la muestra
+  assert(p.R <= p.Mc * Math.max(p.M1, p.M2) + 1e-12);
+});
+prueba('Regla de no retorno por tiempo: menos restrictiva que L_max en el caso base y monótona en la distancia', () => {
+  const o = id(gNom, 'base_scer'), d = id(gNom, 'sinca_la_greda');
+  const ak = Motor.rutasDisimiles(gNom, o, d);
+  if (ak.rutas.length < 2) return;
+  const reg = Motor.reglaRetorno(gNom, ak.rutas[0], ak.rutas[1]);
+  const cfgL = JSON.parse(JSON.stringify(cfg)); cfgL.politica_reactiva.regla_no_retorno = 'lmax';
+  const gL = Motor.construirGrafo(datos, cfgL, NOMINAL);
+  const regL = Motor.reglaRetorno(gL, ak.rutas[0], ak.rutas[1]);
+  reg.permite.forEach((ok, i) => { if (regL.permite[i]) assert(ok, `arista ${i}: permitida por L_max pero no por tiempo`); });
+  let vioFalso = false;
+  reg.permite.forEach((ok, i) => { if (i > reg.comunes && ok && !reg.permite[i - 1]) vioFalso = true; });
+  assert(!vioFalso, 'si se permite volver desde una arista lejana, se permite desde una más cercana');
+});
+prueba('Eventos zonales: con media 0 no hay eventos y el éxito iguala al independiente', () => {
+  const o = id(gNom, 'base_scer'), d = id(gNom, 'sinca_la_greda');
+  const ak = Motor.rutasDisimiles(gNom, o, d);
+  const t = [{ id: 'x', rutas: ak.rutas, factibles: [true, true] }];
+  const z0 = Motor.monteCarloZonal(gNom, t, 40000, 9, [180, 450, 1000], { mediaEventos: 0 }).x;
+  const z1 = Motor.monteCarloZonal(gNom, t, 40000, 9, [180, 450, 1000], { mediaEventos: 1 }).x;
+  const ind = Motor.monteCarlo(gNom, t, 40000, 9).x;
+  assert(Math.abs(z0.exito - ind.exito) <= 0.012, `${z0.exito} vs ${ind.exito}`);
+  assert(z1.exito <= z0.exito + 0.005);
 });
 prueba('Criterio rreac devuelve un par válido dentro de L_max', () => {
   const o = id(gNom, 'base_scer'), d = id(gNom, 'sinca_la_greda');
@@ -283,15 +343,15 @@ prueba('T4: punto de no retorno = (L_max − L(P2)) / 2', () => {
   });
   prueba('El MILP respeta L_max cuando el óptimo sin restricción lo excede', () => {
     const cfg2 = JSON.parse(JSON.stringify(cfg));
-    cfg2.uav.alcance_max_ida_km = 8.0;
+    cfg2.uav.alcance_max_ida_km = 7.95;
     const g = Motor.construirGrafo(datos, cfg2, NOMINAL);
     const o = id(g, 'base_scer'), d = id(g, 'sinca_ventanas');
     const e3 = Motor.evaluarRuta(g, Motor.dijkstra(g, o, d, Motor.costoRiesgo));
     const m = Motor.resolverMILP(highs, g, o, d);
-    assert(e3.L > 8000, 'precondición: T3 excede 8 km');
+    assert(e3.L > 7950, "precondición: T3 excede 7,95 km");
     assert.strictEqual(m.estado, 'Optimal');
     const e2 = Motor.evaluarRuta(g, m.ruta);
-    assert(e2.L <= 8000 + 1e-6 && e2.W >= e3.W - 1e-6, `${e2.L} m, W ${e2.W} vs ${e3.W}`);
+    assert(e2.L <= 7950 + 1e-6 && e2.W >= e3.W - 1e-6, `${e2.L} m, W ${e2.W} vs ${e3.W}`);
   });
 
   console.log(fallas ? `\n${fallas} prueba(s) fallaron` : '\nTodas las pruebas pasaron');

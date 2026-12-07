@@ -20,7 +20,7 @@ const MET = cargarDatos.meteorologiaTipica();
 const RAIZ = path.resolve(__dirname, '..');
 
 const PARAMETROS = [
-  { clave: 'recompensa_muestreo_m', ruta: ['algoritmo', 'recompensa_muestreo_m'], valores: [0, 100, 200, 400], nombre: 'Recompensa de muestreo R(e) (m)' },
+  { clave: 'recompensa_fraccion', ruta: ['algoritmo', 'recompensa_fraccion'], valores: [0, 0.25, 0.5, 0.75], nombre: 'Bonificación B(e) = b·L·f_cono (b)' },
   { clave: 'cono_sotavento_grados', ruta: ['umbrales', 'cono_sotavento_grados'], valores: [15, 30, 60], nombre: 'Semiángulo del cono a sotavento (°)' },
   { clave: 'cono_sotavento_km', ruta: ['umbrales', 'cono_sotavento_km'], valores: [2, 4, 8], nombre: 'Alcance del cono a sotavento (km)' },
   { clave: 'radio_colision_obstaculo_m', ruta: ['uav', 'radio_colision_obstaculo_m'], valores: [25, 50, 100], nombre: 'Radio de colisión de obstáculos (m)' },

@@ -1,6 +1,6 @@
 # Análisis atmosférico (ejes X y Z)
 
-Período: 2024-01-01T00:00 a 2025-12-31T23:00. Generado: 2026-12-01T15:47:53.493Z.
+Período: 2024-01-01T00:00 a 2025-12-31T23:00. Generado: 2026-12-06T23:58:53.282Z.
 
 ## A. Eje X: heterogeneidad horizontal (SINCA)
 
@@ -44,7 +44,7 @@ h_mix: p10 30 m, mediana 180 m, p90 465 m (13179 horas).
 
 - Horas con h_mix bajo la chimenea más baja (75 m): **25.73 %**
 - Horas con h_mix bajo la chimenea más alta (140 m): **41.665 %**
-- Horas en que la cota de vuelo queda limitada por 0,8·h_mix (< 120 m): **44.047 %**
+- Horas con h_mix bajo la cota legal de vuelo (120 m): **37.378 %**
 - Viento típico: desde 225° (20.776 % de las horas), u10 mediana 4.05 m/s, h_mix mediana 245 m, clase modal C
 - Clases de Pasquill (%): A 0.258, B 26.808, C 20.548, D 9.788, E 22.111, F 20.487
 

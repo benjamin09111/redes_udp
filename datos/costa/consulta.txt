@@ -1,0 +1,1 @@
+[out:json][timeout:60];way["natural"="coastline"](-32.85,-71.60,-32.67,-71.35);out geom;

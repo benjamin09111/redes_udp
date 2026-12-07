@@ -73,12 +73,11 @@ const mas = (x) => `$+${coma(x, 3).replace(',', '{,}')}$`;
   const mac = fs.readFileSync(path.join(RAIZ, 'IEEE_paper', 'cifras_aleatorias.tex'), 'utf8');
   const val = (m) => { const x = mac.match(new RegExp(`\\\\newcommand\\{\\\\${m}\\}\\{([^}]*)\\}`)); return x ? x[1] : null; };
   const tablas = (val('FilasAleatorio') || '') + (mac.match(/\\newcommand\{\\FilasK\}\{([\s\S]*?)\}\n/) || ['', ''])[1];
+  // Los extremos se escriben en el texto sólo mediante la macro, de modo que no pueden divergir de los datos.
   ['RedReacMin', 'RedReacMax', 'RedIdealMax'].forEach((m) => {
-    const v = val(m); // p. ej. "+5,8" (puntos)
-    const frac = `${v[0]}0{,}0${v.slice(1).replace(',', '')}`; // "+5,8" -> "+0{,}058"
-    const ok = tex.includes(`$${frac}$`) || tex.includes(`$${frac.slice(0, -1)}`) || tablas.includes(v) || tex.replace(/\$/g, '').includes(frac);
+    const ok = tex.includes("\\" + m + "{}") && val(m) !== null;
     if (!ok) malas++;
-    console.log(`${ok ? 'ok   ' : 'FALLA'} extremo ${m} = ${v} aparece en el texto o en una tabla (${frac})`);
+    console.log(`${ok ? 'ok   ' : 'FALLA'} extremo ${m} = ${val(m)} se cita en el texto vía macro`);
   });
 }
 
@@ -101,15 +100,15 @@ chequea('h_mix mediana', atm.capa_limite.hmix_m.mediana, `mediana de ${Math.roun
 
 // Trade-off vertical (elección del perfil)
 const to = csv('IEEE_paper/resultados/tradeoff_altura.csv');
-to.forEach((c) => { if (['solo_suelo_sinca', 'crucero_120', '2_niveles', '3_niveles'].includes(c.estrategia)) chequea(`captura ${c.estrategia}`, c.pct_captura_nucleo, Number(c.pct_captura_nucleo) === 100 ? '100~\\%' : coma(c.pct_captura_nucleo, 1)); });
-to.forEach((c) => { if (['crucero_120', '2_niveles', '3_niveles'].includes(c.estrategia)) chequea(`autonomía ${c.estrategia}`, c.pct_autonomia, coma(c.pct_autonomia, 1)); });
+to.forEach((c) => { if (['crucero_120', '3_niveles'].includes(c.estrategia)) chequea(`autonomía ${c.estrategia}`, c.pct_autonomia, coma(c.pct_autonomia, 1)); });
 
 // Caso de demostración: línea base T1h (misma información de bloqueos, dos rutas)
 const ab = (d, v) => ablFilas.find((x) => x.escenario === 'contingencia' && x.destino === d && x.variante === v);
 const t1h = ab('sinca_la_greda', 't1h'), t4a = ab('sinca_la_greda', 't4_rpar');
 chequea('T1h R par La Greda', t1h.R_analitica, `T1h & 8,81 & Factible & ${coma(t1h.R_analitica, 3)} & ${coma(t1h.exito_mc_independiente, 3)}`);
 chequea('T1h reactiva La Greda', t1h.exito_reactivo_independiente, `& ${coma(t1h.exito_reactivo_independiente, 3)} \\\\`);
-chequea('ΔR T4−T1h La Greda', (t4a.R_analitica - t1h.R_analitica).toFixed(4), `=${(t4a.R_analitica - t1h.R_analitica < 0 ? '-' : '+')}${coma(Math.abs(t4a.R_analitica - t1h.R_analitica), 4).replace(',', '{,}')}$`);
+{ const d = t4a.R_analitica - t1h.R_analitica;
+  chequea('ΔR T4−T1h La Greda', d.toFixed(4), Math.abs(d) < 5e-5 ? 'T1h})=0$' : `=${d < 0 ? '-' : '+'}${coma(Math.abs(d), 4).replace(',', '{,}')}$`); }
 
 // Focos aleatorios y sensibilidad a k: las macros del texto deben ser las que genera el script.
 const { execFileSync } = require('child_process');

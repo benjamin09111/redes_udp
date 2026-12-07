@@ -64,9 +64,11 @@ Las cifras de los experimentos aleatorios entran al texto mediante macros genera
 | Tablas III y IV (T1–T4), verificación numérica, amenazas a la muestra, sensibilidad a β | `npm run experimentos` | `resultados.csv`, `resumen.{json,md}`, `sensibilidad_beta.csv` |
 | Líneas base T1h y T3k2 (Tablas III y IV), diseño factorial, criterio de Akgün | `npm run ablacion` | `ablacion_t4.{csv,json,md}` |
 | Tabla V y Fig. 3: 1000 incendios aleatorios (≈20 min) | `npm run aleatorios` | `contingencias_aleatorias.*`, `focos_mapa.csv`, `cifras_aleatorias.tex` |
-| Tabla VI: sensibilidad a k = 3, 5, 6 (≈30 min) | `npm run sensibilidad:k` | `contingencias_aleatorias_k{3,5,6}.*` |
+| Sensibilidad a k = 3, 5, 6 (≈40 min; resumida en el texto de la Sección VI-E) | `npm run sensibilidad:k` | `contingencias_aleatorias_k{3,5,6}.*` |
 | Comparación con el paper base: respaldo preparado frente al replanteo en vuelo de Kosior et al. (Sección VI-D) | `npm run kosior` | `comparacion_kosior.{json,md}` |
 | Geometría de la pluma: alcance vertical (sensibilidad a la elevación de la pluma) y ancho frente a la distancia entre estaciones | `npm run pluma` | `pluma_geometria.{json,md}` |
+| Sensibilidad a la frecuencia de eventos zonales (`--media-eventos 0\|0.5\|2`, sufijos `_ev0`, `_ev05`, `_ev2`), a la bonificación b (`--b 0\|0.25\|0.75`, `_b0`, `_b025`, `_b075`) y a la regla conservadora de no retorno (`--regla lmax`, `_lmax`); todas con `--solo-fijos` | `node experimentos/comparacion_kosior.cjs --solo-fijos --media-eventos 0 --sufijo _ev0` | `comparacion_kosior_{ev0,ev05,ev2,b0,b025,b075,lmax}.json` |
+| Peso de las amenazas a la muestra frente a las tasas supuestas (λ_m ×0,5 y ×2) | `node experimentos/sensibilidad_muestra.cjs` | `sensibilidad_muestra.{json,md}` |
 | Sensibilidad a los radios supuestos (eventos zonales e incendio ×0,5 y ×2) | `node experimentos/comparacion_kosior.cjs --solo-fijos --escala-zonal 2 --sufijo _z2` (ídem `0.5`/`_z05`, `--escala-incendio`/`_i05`,`_i2`) | `comparacion_kosior_{z05,z2,i05,i2}.json` |
 | Sensibilidad a λ_f y a los parámetros sin fuente | `npm run sensibilidad` | `sensibilidad_lambda.*`, `sensibilidad_auxiliar.*` |
 | Sensibilidad a L_max | `npm run sensibilidad:lmax` | `sensibilidad_lmax.*` |
@@ -118,6 +120,7 @@ Cada capa tiene tres archivos: un script que la descarga (`<capa>.py`), un archi
 | Población por manzana | `metadata/ine_manzanas.geojson` | Censo 2017, INE | 2026-10-18 |
 | Antenas (enlace C2) | `metadata/osm_antenas.geojson` | OpenStreetMap | 2026-10-18 |
 | Obstáculos y chimeneas | `metadata/osm_obstaculos.geojson` | OpenStreetMap | 2026-10-23 |
+| Línea de costa (focos sobre tierra) | `datos/costa/osm_coastline.json` | OpenStreetMap (consulta en `datos/costa/consulta.txt`) | 2026-12-06 |
 | Incendios activos | `amenazas/firms_incendios.geojson` | NASA FIRMS (VIIRS 375 m) | 2026-10-18 |
 | Viento, niebla, humedad | `amenazas/openmeteo_*.geojson` | Open-Meteo | 2026-10-23 |
 | Lluvia | `amenazas/metno_lluvia.geojson` | MET Norway | 2026-10-18 |

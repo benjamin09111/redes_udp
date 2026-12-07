@@ -23,6 +23,7 @@ const fs = require('fs');
 const path = require('path');
 const cargarDatos = require('../tests/cargar_datos.cjs');
 const Motor = cargarDatos.cargarMotor();
+const { esTierra } = require('./costa.cjs');
 const base = cargarDatos();
 const RAIZ = path.resolve(__dirname, '..');
 
@@ -133,7 +134,9 @@ const sinFoco = evaluar(null);
 const fijo = evaluar({});  // foco fijo del caso de demostración (config.contingencia)
 const filas = [];
 for (let i = 0; i < F; i++) {
-  const foco = { lon: +(lon0 + rng() * (lon1 - lon0)).toFixed(5), lat: +(lat0 + rng() * (lat1 - lat0)).toFixed(5) };
+  // Focos uniformes en el rectángulo de los nodos, restringidos a tierra (costa de OSM) por rechazo.
+  let foco;
+  do { foco = { lon: +(lon0 + rng() * (lon1 - lon0)).toFixed(5), lat: +(lat0 + rng() * (lat1 - lat0)).toFixed(5) }; } while (!esTierra(foco.lon, foco.lat));
   // Un foco a más de radio_penalizacion_m de toda arista no cambia el grafo: se reutiliza el caso sin foco.
   const cerca = datos.aristas.features.some((f) => {
     const [[a, b], [c, d]] = f.geometry.coordinates;
@@ -170,7 +173,7 @@ fs.writeFileSync(path.join(dir, `contingencias_aleatorias${SUF}.csv`), [cols.joi
 fs.writeFileSync(path.join(dir, `contingencias_aleatorias${SUF}.json`), JSON.stringify(resumen, null, 1));
 const f4 = (x) => (x >= 0 ? '+' : '') + x.toFixed(4), pc = (x) => `${(100 * x).toFixed(0)} %`;
 const md = [`# Contingencias aleatorias (k = ${K}, ${datos.aristas.features.length} aristas)\n`,
-  `${F} focos uniformes en el rectángulo de los nodos; ${activos.length} bloquean al menos una arista (población analizada). MC zonal N = ${N} por foco, semilla ${SEM}. Umbral práctico ±${UMBRAL}.\n`,
+  `${F} focos uniformes sobre tierra dentro del rectángulo de los nodos (costa de OSM); ${activos.length} bloquean al menos una arista (población analizada). MC zonal N = ${N} por foco, semilla ${SEM}. Umbral práctico ±${UMBRAL}.\n`,
   '## Éxito medio sobre 8 estaciones (focos activos)\n', '| Variante | Ideal | Reactiva |', '|---|---:|---:|',
   ...VARIANTES.map((v) => `| ${v} | ${resumen.exito[`${v}_ideal`].toFixed(4)} | ${resumen.exito[`${v}_reactiva`].toFixed(4)} |`),
   '\n## Contrastes pareados por foco (b − a)\n', '| Contraste | Política | Media [IC 95 %] | P5 | P50 | P95 | > +1 pt | < −1 pt |', '|---|---|---|---:|---:|---:|---:|---:|',

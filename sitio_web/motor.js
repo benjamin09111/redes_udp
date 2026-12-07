@@ -146,7 +146,7 @@
     return {
       hMixM: hMix,
       hMixFuente: entorno.hMixM != null ? 'Open-Meteo (boundary_layer_height)' : 'valor por defecto de configuración',
-      zMisionM: Math.min(uav.techo_legal_agl_m, uav.fraccion_hmix * hMix),
+      zMisionM: uav.techo_legal_agl_m, // cota de tránsito = techo legal; no depende de la capa de mezcla
       autonomiaUtilMin,
       alcanceMaxIdaM: uav.alcance_max_ida_km * 1000,
     };
@@ -205,6 +205,7 @@
       ? { dirDesde: escenario.viento.dirDesde, vel: escenario.viento.u10 }
       : vientoPromedio(datos.viento?.features);
 
+    const deMedicion = new Set(cfg.categorias_amenaza.medicion);
     const cont = cfg.contingencia;
     const focoCont = escenario.contingencia ? [cont.lon, cont.lat] : null;
 
@@ -291,16 +292,16 @@
       const Lkm = L / 1000;
 
       // Recompensa de muestreo R(e): tramo dentro del cono a sotavento de una fuente emisora.
-      const medio = centros[Math.floor(centros.length / 2)].p;
-      let recompensa = 0;
+      // B(e) = b · L(e) · f_cono(e): proporcional al largo del tramo dentro del cono (no fija por arista).
+      let fraccionCono = 0;
       if (vientoMedio) {
         const haciaDonde = (vientoMedio.dirDesde + 180) % 360;
-        const enCono = fuentes.some((s) => {
-          const d = haversineM(s, medio);
-          return d > 50 && d <= umb.cono_sotavento_km * 1000 && difAngular(rumbo(s, medio), haciaDonde) <= umb.cono_sotavento_grados;
-        });
-        if (enCono) recompensa = alg.recompensa_muestreo_m;
+        fraccionCono = fraccion(centros, (q) => fuentes.some((s) => {
+          const d = haversineM(s, q);
+          return d > 50 && d <= umb.cono_sotavento_km * 1000 && difAngular(rumbo(s, q), haciaDonde) <= umb.cono_sotavento_grados;
+        }));
       }
+      const recompensa = alg.recompensa_fraccion * L * fraccionCono;
 
       // Tasa no direccional y componente direccional del viento en contra.
       const lambdaComun = lam.base + Object.values(factores).reduce((a, b) => a + b, 0);
@@ -314,6 +315,9 @@
       const lambdaUV = lambdaComun + contra(rumboUV);
       const lambdaVU = lambdaComun + contra((rumboUV + 180) % 360);
 
+      // Falla rodeable (el UAV la detecta o el planificador la conoce: incendio, urbana, enlace, viento, bloqueo) frente a
+      // falla de la muestra (humedad, llovizna): no se detecta en vuelo ni se evita volviendo al nodo de divergencia.
+      const lambdaMed = Object.entries(factores).reduce((x, [k, v]) => (deMedicion.has(k) ? x + v : x), 0);
       const costoW = (lmb) => Math.max(L + alg.beta * lmb * Lkm - recompensa, alg.factor_w_minimo * L);
       const a = {
         id: p.id, source: u, target: v, coords, L, Lkm, L0,
@@ -322,6 +326,9 @@
         lambdaUV, lambdaVU,
         W_UV: costoW(lambdaUV), W_VU: costoW(lambdaVU),
         pFallaUV: 1 - Math.exp(-lambdaUV * Lkm), pFallaVU: 1 - Math.exp(-lambdaVU * Lkm),
+        lambdaMed, fraccionCono,
+        pMed: 1 - Math.exp(-lambdaMed * Lkm),
+        pRodUV: 1 - Math.exp(-(lambdaUV - lambdaMed) * Lkm), pRodVU: 1 - Math.exp(-(lambdaVU - lambdaMed) * Lkm),
       };
       aristas.push(a);
       aristasPorId[a.id] = a;
@@ -674,56 +681,94 @@
 
   // Confiabilidad exacta del par con tramo común E_C: R = S(E_C)·[1 − (1 − S(E_1))(1 − S(E_2))].
   function resilienciaPar(r1, r2) {
-    const lam1 = new Map(r1.pasos.map((p) => [p.arista.id, { a: p.arista, l: lambdaEn(p.arista, p.sentido) }]));
-    const lam2 = new Map(r2.pasos.map((p) => [p.arista.id, { a: p.arista, l: lambdaEn(p.arista, p.sentido) }]));
-    let hC = 0, h1 = 0, h2 = 0, LC = 0, bC = false, b1 = false, b2 = false;
+    // Cada arista tiene una tasa rodeable (λ − λ_med, o bloqueo) y una tasa de falla de la muestra (λ_med). Con información
+    // perfecta de las fallas rodeables, la ruta usada es P1 si ninguna de sus aristas cae y, si no, P2 si ninguna de las suyas
+    // cae; la humedad no se observa, de modo que invalida la muestra de la ruta que se use.
+    const info = (r) => new Map(r.pasos.map((p) => [p.arista.id, { a: p.arista, rod: lambdaEn(p.arista, p.sentido) - p.arista.lambdaMed, med: p.arista.lambdaMed }]));
+    const lam1 = info(r1), lam2 = info(r2);
+    let hC = 0, h1 = 0, h2 = 0, mC = 0, m1 = 0, m2 = 0, LC = 0, bC = false, b1 = false, b2 = false;
     lam1.forEach((v, id) => {
-      if (lam2.has(id)) { hC += Math.max(v.l, lam2.get(id).l) * v.a.Lkm; LC += v.a.L; if (v.a.bloqueada) bC = true; }
-      else { h1 += v.l * v.a.Lkm; if (v.a.bloqueada) b1 = true; }
+      if (lam2.has(id)) { hC += Math.max(v.rod, lam2.get(id).rod) * v.a.Lkm; mC += v.med * v.a.Lkm; LC += v.a.L; if (v.a.bloqueada) bC = true; }
+      else { h1 += v.rod * v.a.Lkm; m1 += v.med * v.a.Lkm; if (v.a.bloqueada) b1 = true; }
     });
-    lam2.forEach((v, id) => { if (!lam1.has(id)) { h2 += v.l * v.a.Lkm; if (v.a.bloqueada) b2 = true; } });
+    lam2.forEach((v, id) => { if (!lam1.has(id)) { h2 += v.rod * v.a.Lkm; m2 += v.med * v.a.Lkm; if (v.a.bloqueada) b2 = true; } });
     // Una arista bloqueada tiene supervivencia 0 (restricción dura), igual que en la simulación.
     const SC = bC ? 0 : Math.exp(-hC), S1 = b1 ? 0 : Math.exp(-h1), S2 = b2 ? 0 : Math.exp(-h2);
+    const Mc = Math.exp(-mC), M1 = Math.exp(-m1), M2 = Math.exp(-m2);
     const union = new Set([...lam1.keys(), ...lam2.keys()]).size;
     let comunes = 0; lam1.forEach((_, id) => { if (lam2.has(id)) comunes++; });
     return {
-      R: SC * (1 - (1 - S1) * (1 - S2)),
-      SC, S1, S2,
+      R: SC * Mc * (S1 * M1 + (1 - S1) * S2 * M2),
+      SC, S1, S2, Mc, M1, M2,
       largoComunM: LC,
       jaccardAristas: union ? 1 - comunes / union : 0,
     };
   }
 
-  // Probabilidad de éxito del par con la política reactiva (detección al llegar, regla L(P2) + 2x <= L_max),
-  // exacta bajo fallas independientes por arista (la misma regla que `exitoReactivo` aplica en Monte Carlo).
-  // El UAV vuela P1; si la primera arista caída es la i-ésima y está después del tramo común, vuelve al nodo de
-  // divergencia y sigue por P2, lo que exige L(P2) + 2x <= L_max y que P2 esté intacta. Las aristas de P2
-  // que P1 ya recorrió sin caída sobreviven con certeza; la que cayó, no; las demás son independientes.
-  function resilienciaReactivaPar(r1, r2, LmaxM) {
-    const S = (a) => 1 - pFallaMuestreo(a);
-    const ids1 = r1.pasos.map((p) => p.arista.id);
-    const s1 = r1.pasos.map((p) => S(p.arista));
+  // Regla de no retorno de la conmutación reactiva. Para cada arista i de P1 donde puede descubrirse la falla (después del
+  // tramo común) indica si el UAV puede volver al nodo de divergencia y seguir por P2 con la batería que queda.
+  //   'tiempo' (base): (L2 + 2x + L2)/v_c + t_perfil + (Σ|Δz| de P2 + Σ|Δz| del desvío)/v_a <= autonomía útil,
+  //                    el mismo modelo de tiempo con que se define la factibilidad de la ruta (x: ida hasta la falla desde la divergencia).
+  //   'lmax' (sensibilidad conservadora): L2 + 2x <= L_max.
+  function reglaRetorno(grafo, r1, r2) {
+    const cfg = grafo.cfg, uav = cfg.uav, der = grafo.derivados;
     let k = 0;
     while (k < r1.nodos.length && k < r2.nodos.length && r1.nodos[k] === r2.nodos[k]) k++;
     const comunes = Math.max(0, k - 1);
     const acum = [0];
     r1.pasos.forEach((p) => acum.push(acum[acum.length - 1] + p.arista.L));
     const L2 = r2.pasos.reduce((x, p) => x + p.arista.L, 0);
-    let previa = 1; // probabilidad de que P1[0..i-1] sobreviva
+    const modo = (cfg.politica_reactiva && cfg.politica_reactiva.regla_no_retorno) || 'tiempo';
+    const permite = r1.pasos.map(() => false);
+    if (modo === 'lmax') {
+      for (let i = comunes; i < r1.pasos.length; i++) permite[i] = L2 + 2 * (acum[i] - acum[comunes]) <= der.alcanceMaxIdaM;
+    } else {
+      const perfilS = (cfg.perfil_vertical ? costoPerfil(cfg, der.zMisionM) : { tS: uav.t_hover_s }).tS;
+      const cambioZ = (nodos, a, b) => {
+        let t = 0;
+        for (let i = a; i < b; i++) { const e0 = grafo.nodos[nodos[i]].elevacion, e1 = grafo.nodos[nodos[i + 1]].elevacion; if (e0 != null && e1 != null) t += Math.abs(e1 - e0); }
+        return t;
+      };
+      const base = (2 * L2) / uav.velocidad_crucero_ms + perfilS + (uav.velocidad_ascenso_ms ? cambioZ(r2.nodos, 0, r2.nodos.length - 1) / uav.velocidad_ascenso_ms : 0);
+      const tUtil = der.autonomiaUtilMin * 60;
+      for (let i = comunes; i < r1.pasos.length; i++) {
+        const d = acum[i] - acum[comunes];
+        const extra = (2 * d) / uav.velocidad_crucero_ms + (uav.velocidad_ascenso_ms ? cambioZ(r1.nodos, comunes, i) / uav.velocidad_ascenso_ms : 0);
+        permite[i] = base + extra <= tUtil;
+      }
+    }
+    return { comunes, acum, L2, permite };
+  }
+
+  // Probabilidad de éxito del par con la política reactiva (detección al llegar, regla de no retorno `reglaRetorno`),
+  // exacta bajo fallas independientes por arista (la misma regla que `exitoReactivo` aplica en Monte Carlo).
+  // El UAV vuela P1; si la primera arista con falla rodeable es la i-ésima y está después del tramo común, vuelve al nodo de
+  // divergencia y sigue por P2, lo que exige que la regla de no retorno lo permita y que P2 no tenga fallas rodeables.
+  // Las aristas de P2 que P1 ya recorrió sin caída sobreviven con certeza; la que cayó, no; las demás son independientes.
+  // La falla de la muestra (humedad, llovizna) no se observa: invalida la muestra de la ruta que finalmente se vuela.
+  function resilienciaReactivaPar(grafo, r1, r2) {
+    const S = (a) => 1 - pRodMuestreo(a);
+    const SM = (a) => 1 - pMedMuestreo(a);
+    const ids1 = r1.pasos.map((p) => p.arista.id);
+    const s1 = r1.pasos.map((p) => S(p.arista));
+    const M1 = r1.pasos.reduce((x, p) => x * SM(p.arista), 1);
+    const M2 = r2.pasos.reduce((x, p) => x * SM(p.arista), 1);
+    const reg = reglaRetorno(grafo, r1, r2);
+    let previa = 1; // probabilidad de que P1[0..i-1] no tenga fallas rodeables
     let R = 0;
     for (let i = 0; i < r1.pasos.length; i++) {
-      if (i >= comunes && L2 + 2 * (acum[i] - acum[comunes]) <= LmaxM) {
+      if (i >= reg.comunes && reg.permite[i]) {
         const antes = new Set(ids1.slice(0, i));
         let p2 = 1;
         r2.pasos.forEach((q) => {
           if (antes.has(q.arista.id)) return;
           p2 *= q.arista.id === ids1[i] ? 0 : S(q.arista);
         });
-        R += previa * (1 - s1[i]) * p2;
+        R += previa * (1 - s1[i]) * p2 * M2;
       }
       previa *= s1[i];
     }
-    return R + previa; // + P1 intacta
+    return R + previa * M1; // + P1 sin fallas rodeables
   }
 
   /**
@@ -765,7 +810,7 @@
       c,
       D: disimilitudBuffer(bufP, celdasBuffer(coordenadasRuta(grafo, c.ruta), alg.radio_buffer_m, marco)),
       par: resilienciaPar(primaria.ruta, c.ruta),
-      Rreac: criterio === 'rreac' ? resilienciaReactivaPar(primaria.ruta, c.ruta, der.alcanceMaxIdaM) : 0,
+      Rreac: criterio === 'rreac' ? resilienciaReactivaPar(grafo, primaria.ruta, c.ruta) : 0,
     }));
     const porD = (a, b) => (b.D > a.D + 1e-9 || (Math.abs(b.D - a.D) <= 1e-9 && b.par.R > a.par.R) ? b : a);
     const porR = (a, b) => (b.par.R > a.par.R + 1e-12 || (Math.abs(b.par.R - a.par.R) <= 1e-12 && b.D > a.D) ? b : a);
@@ -797,6 +842,13 @@
         // divergencia y completar P2 dentro de L_max: (L_max − L(P2)) / 2.
         puntoNoRetornoM: Math.max(0, (der.alcanceMaxIdaM - L2) / 2),
       };
+      // Punto de no retorno con la regla vigente: distancia máxima x desde la divergencia hasta donde puede descubrirse la
+      // falla y aún completar la misión por P2 (la mayor x entre las aristas permitidas).
+      const reg = reglaRetorno(grafo, r1, r2);
+      let xMax = 0;
+      reg.permite.forEach((ok, i) => { if (ok && i >= reg.comunes) xMax = Math.max(xMax, reg.acum[i] - reg.acum[reg.comunes]); });
+      conmutacion.puntoNoRetornoReglaM = xMax;
+      conmutacion.reglaNoRetorno = (grafo.cfg.politica_reactiva && grafo.cfg.politica_reactiva.regla_no_retorno) || 'tiempo';
     }
 
     return {
@@ -831,6 +883,9 @@
   // así que se muestrea una vez por escenario con el λ del sentido más desfavorable.
   // Las aristas bloqueadas (restricción dura) fallan con probabilidad 1.
   const pFallaMuestreo = (a) => (a.bloqueada ? 1 : Math.max(a.pFallaUV, a.pFallaVU));
+  // Componentes: falla rodeable (bloqueo, incendio, urbana, enlace, viento) y falla de la muestra (humedad, llovizna).
+  const pRodMuestreo = (a) => (a.bloqueada ? 1 : Math.max(a.pRodUV, a.pRodVU));
+  const pMedMuestreo = (a) => (a.bloqueada ? 0 : a.pMed);
 
   /**
    * Un escenario de fallas: para cada arista se sortea u ∈ [0, 100) y la arista falla si
@@ -838,7 +893,11 @@
    */
   function sortearFallas(grafo, rng) {
     const caidas = new Set();
-    grafo.aristas.forEach((a) => { if (rng() * 100 < pFallaMuestreo(a) * 100) caidas.add(a.id); });
+    caidas.med = new Set();
+    grafo.aristas.forEach((a) => {
+      if (rng() < pRodMuestreo(a)) caidas.add(a.id);
+      if (rng() < pMedMuestreo(a)) caidas.med.add(a.id);
+    });
     return caidas;
   }
 
@@ -858,11 +917,13 @@
   function evaluarEscenario(rutas, caidas, factibles) {
     if (!rutas.length || !factibles[0]) return { exito: false, ruta: null, motivo: rutas.length ? 'fuera de alcance' : 'sin ruta' };
     const caidasEn = (r) => r.pasos.filter((p) => caidas.has(p.arista.id)).map((p) => p.arista.id);
+    const med = caidas.med || new Set();
+    const muestraOk = (r) => !r.pasos.some((p) => med.has(p.arista.id));
     const c1 = caidasEn(rutas[0]);
-    if (!c1.length) return { exito: true, ruta: 0, motivo: 'P1 intacta' };
+    if (!c1.length) return muestraOk(rutas[0]) ? { exito: true, ruta: 0, motivo: 'P1 intacta' } : { exito: false, ruta: null, motivo: 'muestra invalidada (humedad o llovizna)' };
     if (rutas[1] && factibles[1]) {
       const c2 = caidasEn(rutas[1]);
-      if (!c2.length) return { exito: true, ruta: 1, motivo: 'conmuta a P2', divergencia: nodoDivergencia(rutas[0], rutas[1]), caidasP1: c1 };
+      if (!c2.length) return muestraOk(rutas[1]) ? { exito: true, ruta: 1, motivo: 'conmuta a P2', divergencia: nodoDivergencia(rutas[0], rutas[1]), caidasP1: c1 } : { exito: false, ruta: null, motivo: 'muestra invalidada (humedad o llovizna)' };
       return { exito: false, ruta: null, motivo: 'P1 y P2 caídas', caidasP1: c1, caidasP2: c2 };
     }
     return { exito: false, ruta: null, motivo: 'P1 caída', caidasP1: c1 };
@@ -884,24 +945,18 @@
   // L(P2) + 2d <= L_max. La política ideal (`exito`) conmuta con información perfecta antes del despegue.
   function prepararReactivo(grafo, t, indice) {
     if (!t.rutas[1] || !t.factibles[1] || !t.factibles[0]) return null;
-    const r1 = t.rutas[0], r2 = t.rutas[1];
-    let k = 0;
-    while (k < r1.nodos.length && k < r2.nodos.length && r1.nodos[k] === r2.nodos[k]) k++;
-    const comunes = Math.max(0, k - 1); // aristas del prefijo común
-    const acum = [0];
-    r1.pasos.forEach((p) => acum.push(acum[acum.length - 1] + p.arista.L));
-    const L2 = r2.pasos.reduce((x, p) => x + p.arista.L, 0);
-    return { comunes, acum, L2, Lmax: grafo.derivados.alcanceMaxIdaM };
+    const reg = reglaRetorno(grafo, t.rutas[0], t.rutas[1]);
+    return { comunes: reg.comunes, permite: reg.permite };
   }
-  function exitoReactivo(rx, p1, p2, caida) {
+  // p1, p2: índices de las aristas; rod, med: estado de falla rodeable y de falla de la muestra por arista.
+  function exitoReactivo(rx, p1, p2, rod, med) {
+    const sinMuestra = (ruta) => { for (let q = 0; q < ruta.length; q++) if (med[ruta[q]]) return false; return true; };
     let i = 0;
-    for (; i < p1.length; i++) if (caida[p1[i]]) break;
-    if (i === p1.length) return true;
-    if (!rx || i < rx.comunes) return false;
-    const d = rx.acum[i] - rx.acum[rx.comunes];
-    if (rx.L2 + 2 * d > rx.Lmax) return false;
-    for (let q = 0; q < p2.length; q++) if (caida[p2[q]]) return false;
-    return true;
+    for (; i < p1.length; i++) if (rod[p1[i]]) break;
+    if (i === p1.length) return sinMuestra(p1);
+    if (!rx || i < rx.comunes || !rx.permite[i]) return false;
+    for (let q = 0; q < p2.length; q++) if (rod[p2[q]]) return false;
+    return sinMuestra(p2);
   }
 
   /**
@@ -913,25 +968,26 @@
   function monteCarlo(grafo, tecnicas, N, semilla) {
     const rng = crearRng(semilla);
     const indice = new Map();
-    const probs = [];
+    const probs = [], probsMed = [];
     tecnicas.forEach((t) => t.rutas.forEach((r) => r.pasos.forEach(({ arista: a }) => {
-      if (!indice.has(a.id)) { indice.set(a.id, probs.length); probs.push(pFallaMuestreo(a)); }
+      if (!indice.has(a.id)) { indice.set(a.id, probs.length); probs.push(pRodMuestreo(a)); probsMed.push(pMedMuestreo(a)); }
     })));
     const prep = tecnicas.map((t) => ({
       id: t.id,
       rutas: t.rutas.map((r, k) => (t.factibles[k] ? Int32Array.from(r.pasos.map((p) => indice.get(p.arista.id))) : null)),
       exitos: 0, conmutaciones: 0, reactivos: 0, rx: prepararReactivo(grafo, t, indice), vec: t.guardar ? new Uint8Array(N) : null, vecR: t.guardar ? new Uint8Array(N) : null,
     }));
-    const caida = new Uint8Array(probs.length);
-    const intacta = (idx) => { for (let q = 0; q < idx.length; q++) if (caida[idx[q]]) return false; return true; };
+    const caida = new Uint8Array(probs.length), caidaMed = new Uint8Array(probs.length);
+    const intacta = (idx, est) => { for (let q = 0; q < idx.length; q++) if (est[idx[q]]) return false; return true; };
     for (let k = 0; k < N; k++) {
-      for (let q = 0; q < probs.length; q++) caida[q] = rng() * 100 < probs[q] * 100 ? 1 : 0;
+      for (let q = 0; q < probs.length; q++) { caida[q] = rng() < probs[q] ? 1 : 0; caidaMed[q] = rng() < probsMed[q] ? 1 : 0; }
       prep.forEach((t) => {
         const [p1, p2] = t.rutas;
         if (!p1) return;
-        if (intacta(p1)) { t.exitos++; if (t.vec) t.vec[k] = 1; }
-        else if (p2 && intacta(p2)) { t.exitos++; t.conmutaciones++; if (t.vec) t.vec[k] = 1; }
-        if (exitoReactivo(t.rx, p1, p2, caida)) { t.reactivos++; if (t.vecR) t.vecR[k] = 1; }
+        // Política ideal: conoce las fallas rodeables y elige la ruta sin ellas; la falla de la muestra no se observa.
+        if (intacta(p1, caida)) { if (intacta(p1, caidaMed)) { t.exitos++; if (t.vec) t.vec[k] = 1; } }
+        else if (p2 && intacta(p2, caida) && intacta(p2, caidaMed)) { t.exitos++; t.conmutaciones++; if (t.vec) t.vec[k] = 1; }
+        if (exitoReactivo(t.rx, p1, p2, caida, caidaMed)) { t.reactivos++; if (t.vecR) t.vecR[k] = 1; }
       });
     }
     const out = {};
@@ -1119,7 +1175,16 @@
    * de radio r (sorteado de `radios`) con centro uniforme en el área de estudio; fallan todas las aristas
    * a distancia ≤ r del centro. Las rutas se planifican sin conocer el evento (comparación justa).
    */
-  function monteCarloZonal(grafo, tecnicas, N, semilla, radios) {
+  function poisson(rng, mu) {
+    if (mu <= 0) return 0;
+    const lim = Math.exp(-mu);
+    let k = 0, p = 1;
+    do { k++; p *= rng(); } while (p > lim);
+    return k - 1;
+  }
+
+  function monteCarloZonal(grafo, tecnicas, N, semilla, radios, opciones = {}) {
+    const mediaEventos = opciones.mediaEventos != null ? opciones.mediaEventos : ((grafo.cfg.simulacion && grafo.cfg.simulacion.eventos_zonales_media) ?? 1);
     const rng = crearRng(semilla);
     const coordsN = Object.values(grafo.nodos).map((n) => n.coord);
     const lon0 = Math.min(...coordsN.map((c) => c[0])), lon1 = Math.max(...coordsN.map((c) => c[0]));
@@ -1129,30 +1194,33 @@
     tecnicas.forEach((t) => t.rutas.forEach((r) => r.pasos.forEach(({ arista: a }) => {
       if (!indice.has(a.id)) { indice.set(a.id, aristas.length); aristas.push(a); }
     })));
-    const probs = aristas.map(pFallaMuestreo);
+    const probs = aristas.map(pRodMuestreo), probsMed = aristas.map(pMedMuestreo);
     const prep = tecnicas.map((t) => ({
       id: t.id,
       rutas: t.rutas.map((r, k) => (t.factibles[k] ? Int32Array.from(r.pasos.map((p) => indice.get(p.arista.id))) : null)),
       exitos: 0, conmutaciones: 0, reactivos: 0, rx: prepararReactivo(grafo, t, indice), vec: t.guardar ? new Uint8Array(N) : null, vecR: t.guardar ? new Uint8Array(N) : null,
     }));
-    const caida = new Uint8Array(aristas.length);
-    const intacta = (idx) => { for (let q = 0; q < idx.length; q++) if (caida[idx[q]]) return false; return true; };
+    const caida = new Uint8Array(aristas.length), caidaMed = new Uint8Array(aristas.length);
+    const intacta = (idx, est) => { for (let q = 0; q < idx.length; q++) if (est[idx[q]]) return false; return true; };
     for (let k = 0; k < N; k++) {
-      const centro = [lon0 + rng() * (lon1 - lon0), lat0 + rng() * (lat1 - lat0)];
-      const radio = radios[Math.floor(rng() * radios.length)];
+      // Eventos zonales: número Poisson por escenario, cada uno con centro uniforme y radio sorteado; son fallas rodeables.
+      const nEv = poisson(rng, mediaEventos);
+      const eventos = [];
+      for (let e = 0; e < nEv; e++) eventos.push({ centro: [lon0 + rng() * (lon1 - lon0), lat0 + rng() * (lat1 - lat0)], radio: radios[Math.floor(rng() * radios.length)] });
       for (let q = 0; q < aristas.length; q++) {
-        caida[q] = rng() * 100 < probs[q] * 100 || distPuntoLineaM(aristas[q].coords, centro) <= radio ? 1 : 0;
+        caida[q] = rng() < probs[q] || eventos.some((ev) => distPuntoLineaM(aristas[q].coords, ev.centro) <= ev.radio) ? 1 : 0;
+        caidaMed[q] = rng() < probsMed[q] ? 1 : 0;
       }
       prep.forEach((t) => {
         const [p1, p2] = t.rutas;
         if (!p1) return;
-        if (intacta(p1)) { t.exitos++; if (t.vec) t.vec[k] = 1; }
-        else if (p2 && intacta(p2)) { t.exitos++; t.conmutaciones++; if (t.vec) t.vec[k] = 1; }
-        if (exitoReactivo(t.rx, p1, p2, caida)) { t.reactivos++; if (t.vecR) t.vecR[k] = 1; }
+        if (intacta(p1, caida)) { if (intacta(p1, caidaMed)) { t.exitos++; if (t.vec) t.vec[k] = 1; } }
+        else if (p2 && intacta(p2, caida) && intacta(p2, caidaMed)) { t.exitos++; t.conmutaciones++; if (t.vec) t.vec[k] = 1; }
+        if (exitoReactivo(t.rx, p1, p2, caida, caidaMed)) { t.reactivos++; if (t.vecR) t.vecR[k] = 1; }
       });
     }
     const out = {};
-    prep.forEach((t) => { out[t.id] = { exito: t.exitos / N, ic95: wilson(t.exitos, N), conmutaciones: t.conmutaciones / N, exitoReactivo: t.reactivos / N, ic95Reactivo: wilson(t.reactivos, N), vec: t.vec, vecR: t.vecR, N, semilla, radios }; });
+    prep.forEach((t) => { out[t.id] = { exito: t.exitos / N, ic95: wilson(t.exitos, N), conmutaciones: t.conmutaciones / N, exitoReactivo: t.reactivos / N, ic95Reactivo: wilson(t.reactivos, N), vec: t.vec, vecR: t.vecR, N, semilla, radios, mediaEventos }; });
     return out;
   }
 
@@ -1162,7 +1230,7 @@
     costoDistancia, costoRiesgo, lambdaEn, wEn,
     rutasDistancia, formularMILP, resolverMILP, rutasDisimiles, resilienciaPar, resilienciaReactivaPar, disimilitudBuffer, celdasBuffer,
     BRIGGS, sigmas, clasePasquill, coordViento, concentracion, perfilVertical, transecto, fuentesEmision, coefVariacion, costoPerfil, valorMedicion, concentracionReferencia,
-    crearRng, sortearFallas, evaluarEscenario, monteCarlo, monteCarloZonal, wilson, nodoDivergencia, pFallaMuestreo,
+    crearRng, sortearFallas, evaluarEscenario, monteCarlo, monteCarloZonal, wilson, nodoDivergencia, pFallaMuestreo, pRodMuestreo, pMedMuestreo, reglaRetorno, poisson,
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = Motor;

@@ -1,5 +1,5 @@
 {
- "generado": "2026-12-01T15:47:53.493Z",
+ "generado": "2026-12-06T23:58:53.282Z",
  "periodo": "2024-01-01T00:00 a 2025-12-31T23:00",
  "horizontal": {
   "SO2": {
@@ -38,7 +38,7 @@
   },
   "pct_hmix_bajo_chimenea_mas_baja": 25.73,
   "pct_hmix_bajo_chimenea_mas_alta": 41.665,
-  "pct_zmision_limitada_por_hmix": 44.047,
+  "pct_hmix_bajo_techo_legal": 37.378,
   "clases_pasquill_pct": {
    "A": 0.258,
    "B": 26.808,

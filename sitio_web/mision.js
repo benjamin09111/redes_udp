@@ -540,8 +540,8 @@ const Mision = (() => {
     setHtml('resumen-escenario', `
       Aristas bloqueadas: <strong>${bloqueadas}</strong> de ${g.aristas.length} ·
       con desvío por obstáculo: <strong>${evasiones}</strong><br>
-      Cota de vuelo z = min(${g.cfg.uav.techo_legal_agl_m} m, ${g.cfg.uav.fraccion_hmix}·h<sub>mix</sub>) = <strong>${Math.round(g.derivados.zMisionM)} m AGL</strong>
-      (h<sub>mix</sub> = ${Math.round(g.derivados.hMixM)} m, ${escHtml(g.derivados.hMixFuente)})<br>
+      Cota de vuelo z = techo legal (DAN 151) = <strong>${Math.round(g.derivados.zMisionM)} m AGL</strong>
+      (h<sub>mix</sub> = ${Math.round(g.derivados.hMixM)} m, ${escHtml(g.derivados.hMixFuente)}; sólo informativa)<br>
       Grafo construido en ${num(estado.msConstruccion, 0)} ms
       <div class="leyenda-pfalla"><span>P<sub>falla</sub>:</span>${ESCALA_PFALLA.map(([, c, t]) => `<span style="display:inline-flex;align-items:center;gap:3px"><span style="width:10px;height:10px;border-radius:2px;background:${c}"></span>${t}</span>`).join('')}</div>`);
   }

@@ -3,41 +3,46 @@
  "n_foco": 2000,
  "semilla": 2026,
  "umbral_practico": 0.01,
+ "media_eventos": 1,
+ "regla_no_retorno": "tiempo",
  "escenarios": {
   "nominal": {
-   "unica": 0.7036375,
-   "respaldo": 0.722,
-   "t4": 0.7215,
-   "t4r": 0.72151875,
-   "t4_i": 0.74175,
-   "t4r_i": 0.738625,
-   "replanteo": 0.76586875,
-   "frac_replanteo": 0.1713625
+   "unica": 0.70888125,
+   "respaldo": 0.74788125,
+   "t4": 0.74744375,
+   "t4r": 0.74744375,
+   "t4_i": 0.74744375,
+   "t4r_i": 0.74744375,
+   "replanteo": 0.776475,
+   "frac_replanteo": 0.16611875
   },
   "observado": {
-   "unica": 0.55458125,
-   "respaldo": 0.6069,
-   "t4": 0.60245625,
-   "t4r": 0.602325,
-   "t4_i": 0.63331875,
-   "t4r_i": 0.62686875,
-   "replanteo": 0.66759375,
-   "frac_replanteo": 0.19541875
+   "unica": 0.5585,
+   "respaldo": 0.591025,
+   "t4": 0.59045,
+   "t4r": 0.59045,
+   "t4_i": 0.59045,
+   "t4r_i": 0.59045,
+   "replanteo": 0.598325,
+   "frac_replanteo": 0.12078125
   },
   "contingencia": {
-   "unica": 0.61864375,
-   "respaldo": 0.6355125,
-   "t4": 0.63314375,
-   "t4r": 0.63314375,
-   "t4_i": 0.64385,
-   "t4r_i": 0.64385,
-   "replanteo": 0.66825,
-   "frac_replanteo": 0.13135625
+   "unica": 0.6221375,
+   "respaldo": 0.64789375,
+   "t4": 0.645625,
+   "t4r": 0.645625,
+   "t4_i": 0.64733125,
+   "t4r_i": 0.64733125,
+   "replanteo": 0.67320625,
+   "frac_replanteo": 0.1278625
   }
  },
  "focos": null,
  "escala": {
   "zonal": 2,
-  "incendio": 1
+  "incendio": 1,
+  "media_eventos": 1,
+  "regla": "tiempo",
+  "b": 0.5
  }
 }

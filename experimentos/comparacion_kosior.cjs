@@ -35,6 +35,11 @@ const SEM = cfg.simulacion.semilla >>> 0;
 const ESC_Z = arg('escala-zonal', 1), ESC_I = arg('escala-incendio', 1);
 const SOLO_FIJOS = process.argv.includes('--solo-fijos');
 const SUF = process.argv.includes('--sufijo') ? process.argv[process.argv.indexOf('--sufijo') + 1] : '';
+// --media-eventos (media Poisson de eventos zonales por misión), --regla tiempo|lmax (regla de no retorno) y --b (fracción
+// de la bonificación B(e)) permiten las sensibilidades de la revisión.
+const MEDIA_EV = arg('media-eventos', cfg.simulacion.eventos_zonales_media);
+if (process.argv.includes('--regla')) cfg.politica_reactiva.regla_no_retorno = process.argv[process.argv.indexOf('--regla') + 1];
+if (process.argv.includes('--b')) cfg.algoritmo.recompensa_fraccion = arg('b', cfg.algoritmo.recompensa_fraccion);
 const RADIOS = cfg.simulacion.radios_zonales_m.map((r) => r * ESC_Z);
 cfg.contingencia.radio_m *= ESC_I;
 cfg.contingencia.radio_penalizacion_m *= ESC_I;
@@ -68,10 +73,17 @@ function evaluarGrafo(g, N) {
   const lon = Object.values(g.nodos).map((n) => n.coord[0]), lat = Object.values(g.nodos).map((n) => n.coord[1]);
   const [lon0, lon1, lat0, lat1] = [Math.min(...lon), Math.max(...lon), Math.min(...lat), Math.max(...lat)];
   const idx = new Map(g.aristas.map((a, i) => [a.id, i]));
-  const pf = g.aristas.map(Motor.pFallaMuestreo);
+  const pRod = g.aristas.map(Motor.pRodMuestreo), pMed = g.aristas.map(Motor.pMedMuestreo);
   const sinca = Object.values(g.nodos).filter((n) => n.category === 'sinca');
   const suma = Object.fromEntries(POL.map((p) => [p, 0]));
   let replanteos = 0;
+  // Presupuesto del replanteo: la misma regla que el respaldo. 'tiempo': ida (recorrido + tramo nuevo) y vuelta por la misma ruta,
+  // más el perfil y el desnivel, caben en la autonomía útil; 'lmax' (conservadora): recorrido + tramo nuevo <= L_max.
+  const modoRet = (cfg.politica_reactiva && cfg.politica_reactiva.regla_no_retorno) || 'tiempo';
+  const perfilS = (cfg.perfil_vertical ? Motor.costoPerfil(cfg, g.derivados.zMisionM) : { tS: cfg.uav.t_hover_s }).tS;
+  const dz = (nodos) => { let t = 0; for (let i = 0; i + 1 < nodos.length; i++) { const e0 = g.nodos[nodos[i]].elevacion, e1 = g.nodos[nodos[i + 1]].elevacion; if (e0 != null && e1 != null) t += Math.abs(e1 - e0); } return t; };
+  const cabe = (distM, nodos) => modoRet === 'lmax' ? distM <= Lmax
+    : (2 * distM) / cfg.uav.velocidad_crucero_ms + perfilS + (cfg.uav.velocidad_ascenso_ms ? 2 * dz(nodos) / cfg.uav.velocidad_ascenso_ms : 0) <= g.derivados.autonomiaUtilMin * 60;
 
   // Planes por estación (no dependen del escenario).
   const planes = sinca.map((n) => {
@@ -86,29 +98,37 @@ function evaluarGrafo(g, N) {
     return { destino: n.id, w: prep(w), t4: prep(t4), t4r: prep(t4r), P1: w.length && factible(g, w[0]) ? w[0] : null };
   });
 
+  const poisson = (u, mu) => { let n = 0, p = Math.exp(-mu), F = p; while (u > F && n < 50) { n++; p *= mu / n; F += p; } return n; };
   for (let k = 0; k < N; k++) {
-    const centro = [lon0 + u01(k, -1) * (lon1 - lon0), lat0 + u01(k, -2) * (lat1 - lat0)];
-    const radio = RADIOS[Math.floor(u01(k, -3) * RADIOS.length)];
+    // Eventos zonales (fallas rodeables): número Poisson de eventos, cada uno con centro uniforme y radio sorteado.
+    const nEv = MEDIA_EV > 0 ? poisson(u01(k, -5), MEDIA_EV) : 0;
+    const eventos = [];
+    for (let e = 0; e < nEv; e++) eventos.push({ centro: [lon0 + u01(k, -10 - 3 * e) * (lon1 - lon0), lat0 + u01(k, -11 - 3 * e) * (lat1 - lat0)], radio: RADIOS[Math.floor(u01(k, -12 - 3 * e) * RADIOS.length)] });
     const memo = new Map();
-    const cae = (i) => {
+    const cae = (i) => {            // falla rodeable: la detecta el UAV al llegar o la conoce el planificador ideal
       if (memo.has(i)) return memo.get(i);
-      const v = u01(k, i) < pf[i] || distLinea(g.aristas[i].coords, centro) <= radio;
+      const v = u01(k, i) < pRod[i] || eventos.some((ev) => distLinea(g.aristas[i].coords, ev.centro) <= ev.radio);
       memo.set(i, v); return v;
     };
+    const med = (i) => u01(k, i + 100000) < pMed[i];  // falla de la muestra: no se observa ni se rodea
+    const sinMed = (idxs) => idxs.every((i) => !med(i));
     planes.forEach((pl) => {
       if (pl.w) {
-        if (pl.w.p1.every((i) => !cae(i))) suma.unica++;
-        if (exitoReactivo(pl.w.rx, pl.w.p1, pl.w.p2, cae)) suma.respaldo++;
+        if (pl.w.p1.every((i) => !cae(i)) && sinMed(pl.w.p1)) suma.unica++;
+        if (exitoReactivo(pl.w.rx, pl.w.p1, pl.w.p2, cae, med)) suma.respaldo++;
       }
-      if (pl.t4 && exitoReactivo(pl.t4.rx, pl.t4.p1, pl.t4.p2, cae)) suma.t4++;
-      if (pl.t4r && exitoReactivo(pl.t4r.rx, pl.t4r.p1, pl.t4r.p2, cae)) suma.t4r++;
-      // Conmutación ideal (información perfecta antes del despegue): P1 intacta o P2 válida e intacta.
-      const ideal = (x) => x.p1.every((i) => !cae(i)) || (x.p2ok && x.p2.every((i) => !cae(i)));
+      if (pl.t4 && exitoReactivo(pl.t4.rx, pl.t4.p1, pl.t4.p2, cae, med)) suma.t4++;
+      if (pl.t4r && exitoReactivo(pl.t4r.rx, pl.t4r.p1, pl.t4r.p2, cae, med)) suma.t4r++;
+      // Conmutación ideal (información perfecta de las fallas rodeables antes del despegue): P1 sin fallas rodeables o P2 válida y sin ellas.
+      const ideal = (x) => (x.p1.every((i) => !cae(i)) ? sinMed(x.p1) : (x.p2ok && x.p2.every((i) => !cae(i)) && sinMed(x.p2)));
       if (pl.t4 && ideal(pl.t4)) suma.t4_i++;
       if (pl.t4r && ideal(pl.t4r)) suma.t4r_i++;
       if (pl.P1) {
-        // Replanteo en vuelo (Kosior): sigue la ruta y recalcula al descubrir una arista caída.
+        // Replanteo en vuelo (Kosior): sigue la ruta y recalcula al descubrir una arista caída (rodeable). La muestra es válida
+        // si ninguna arista de la trayectoria final (sin retrocesos) tiene falla de la muestra.
         const conocidas = new Set();
+        const trayecto = [];
+        const nodosVol = [o];
         let ruta = pl.P1, recorrido = 0, ok = false, rep = 0;
         for (let guard = 0; guard < 200; guard++) {
           let j = 0, caida = -1;
@@ -116,17 +136,19 @@ function evaluarGrafo(g, N) {
             const i = idx.get(ruta.pasos[j].arista.id);
             if (cae(i)) { caida = i; break; }
             recorrido += ruta.pasos[j].arista.L;
+            trayecto.push(i);
+            nodosVol.push(ruta.nodos[j + 1]);
           }
           if (caida < 0) { ok = true; break; }
           conocidas.add(g.aristas[caida].id);
           const actual = ruta.nodos[j];
           const nueva = Motor.dijkstra(g, actual, pl.destino, (a, s) => (conocidas.has(a.id) ? Infinity : Motor.costoRiesgo(a, s)));
           rep++;
-          if (!nueva || recorrido + largo(nueva) > Lmax) break;
+          if (!nueva || !cabe(recorrido + largo(nueva), [...nodosVol, ...nueva.nodos.slice(1)])) break;
           ruta = nueva;
         }
         if (rep) replanteos++;
-        if (ok) suma.replanteo++;
+        if (ok && sinMed(trayecto)) suma.replanteo++;
       }
     });
   }
@@ -135,30 +157,24 @@ function evaluarGrafo(g, N) {
   return res;
 }
 
-// Regla reactiva del paper (copia de motor.prepararReactivo / exitoReactivo, con acceso por función).
+// Regla reactiva del paper (misma que motor.prepararReactivo / exitoReactivo, con acceso por función).
 function Motor_prepararReactivo(grafo, t) {
   if (!t.rutas[1] || !t.factibles[1] || !t.factibles[0]) return null;
-  const r1 = t.rutas[0], r2 = t.rutas[1];
-  let k = 0;
-  while (k < r1.nodos.length && k < r2.nodos.length && r1.nodos[k] === r2.nodos[k]) k++;
-  const comunes = Math.max(0, k - 1);
-  const acum = [0];
-  r1.pasos.forEach((p) => acum.push(acum[acum.length - 1] + p.arista.L));
-  return { comunes, acum, L2: largo(r2), Lmax: grafo.derivados.alcanceMaxIdaM };
+  const reg = Motor.reglaRetorno(grafo, t.rutas[0], t.rutas[1]);
+  return { comunes: reg.comunes, permite: reg.permite };
 }
-function exitoReactivo(rx, p1, p2, cae) {
+function exitoReactivo(rx, p1, p2, cae, med) {
+  const sinMed = (ruta) => ruta.every((i) => !med(i));
   let i = 0;
   for (; i < p1.length; i++) if (cae(p1[i])) break;
-  if (i === p1.length) return true;
-  if (!rx || i < rx.comunes) return false;
-  const d = rx.acum[i] - rx.acum[rx.comunes];
-  if (rx.L2 + 2 * d > rx.Lmax) return false;
+  if (i === p1.length) return sinMed(p1);
+  if (!rx || i < rx.comunes || !rx.permite[i]) return false;
   for (let q = 0; q < p2.length; q++) if (cae(p2[q])) return false;
-  return true;
+  return sinMed(p2);
 }
 
 const t0 = Date.now();
-const salida = { n_fijo: N_FIJO, n_foco: N_FOCO, semilla: SEM, umbral_practico: UMBRAL, escenarios: {}, focos: null };
+const salida = { n_fijo: N_FIJO, n_foco: N_FOCO, semilla: SEM, umbral_practico: UMBRAL, media_eventos: MEDIA_EV, regla_no_retorno: cfg.politica_reactiva.regla_no_retorno, escenarios: {}, focos: null };
 
 // 1) Tres escenarios fijos.
 for (const [clave, esc] of Object.entries(cfg.escenarios)) {
@@ -169,7 +185,7 @@ for (const [clave, esc] of Object.entries(cfg.escenarios)) {
 
 if (SOLO_FIJOS) {
   const dirS = path.join(RAIZ, 'IEEE_paper', 'resultados');
-  salida.escala = { zonal: ESC_Z, incendio: ESC_I };
+  salida.escala = { zonal: ESC_Z, incendio: ESC_I, media_eventos: MEDIA_EV, regla: cfg.politica_reactiva.regla_no_retorno, b: cfg.algoritmo.recompensa_fraccion };
   fs.writeFileSync(path.join(dirS, `comparacion_kosior${SUF}.json`), JSON.stringify(salida, null, 1));
   console.log(JSON.stringify(salida.escenarios, null, 1));
   process.exit(0);

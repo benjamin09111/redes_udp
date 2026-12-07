@@ -15,9 +15,10 @@ const a = J('contingencias_aleatorias.json');
 const c = (k, p = 'ideal') => a.contrastes[`${k}|${p}`];
 const NOMBRES = [['bloqueos', 'Bloqueos'], ['redundancia_dist', 'Redund. (dist.)'],
   ['redundancia_W', 'Redund. ($W$)'], ['seleccion', 'Selección']];
+const pt2 = (x) => (x * 100 >= 0 ? '+' : '$-$') + Math.abs(x * 100).toFixed(2).replace('.', ',');
 const filas = NOMBRES.flatMap(([k, nom]) => ['ideal', 'reactiva'].map((p, i) => {
   const r = c(k, p);
-  return `${i ? '' : `\\multirow{2}{*}{${nom}}`} & ${p === 'ideal' ? 'I' : 'R'} & ${pt(r.media)} [${pt(r.ic95[0])}; ${pt(r.ic95[1])}] & ${pt(r.p5)} / ${pt(r.p50)} / ${pt(r.p95)} & ${pc(r.frac_gana)} & ${pt(a.foco_fijo[k][p === 'ideal' ? 'ideal' : 'reactiva'])} \\\\`;
+  return `${i ? '' : `\\multirow{2}{*}{${nom}}`} & ${p === 'ideal' ? 'I' : 'R'} & ${pt(r.media)} [${k === 'bloqueos' ? pt2(r.ic95[0]) + '; ' + pt2(r.ic95[1]) : pt(r.ic95[0]) + '; ' + pt(r.ic95[1])}] & ${pt(r.p5)} / ${pt(r.p50)} / ${pt(r.p95)} & ${pc(r.frac_gana)} & ${pt(a.foco_fijo[k][p === 'ideal' ? 'ideal' : 'reactiva'])} \\\\`;
 }));
 const red = ['redundancia_dist', 'redundancia_W'].flatMap((k) => ['ideal', 'reactiva'].map((p) => c(k, p).media));
 const L = [
@@ -57,7 +58,7 @@ fs.readFileSync(path.join(R, 'resultados', 'sensibilidad_lmax.md'), 'utf8').spli
 L.push(`\\newcommand{\\RedReacMin}{${pt(Math.min(...red2.reac))}}`, `\\newcommand{\\RedReacMax}{${pt(Math.max(...red2.reac))}}`,
   `\\newcommand{\\RedIdealMax}{${pt(Math.max(...red2.ideal))}}`,
   `\\newcommand{\\RedReacW}{${pt(c('redundancia_W', 'reactiva').media)}}`, `\\newcommand{\\RedReacDist}{${pt(c('redundancia_dist', 'reactiva').media)}}`,
-  `\\newcommand{\\BloqICinf}{${pt(c('bloqueos').ic95[0])}}`);
+  `\\newcommand{\\BloqICinf}{${(c('bloqueos').ic95[0] * 100 >= 0 ? '+' : '$-$') + Math.abs(c('bloqueos').ic95[0] * 100).toFixed(2).replace('.', ',')}}`);
 // Peso de las amenazas a la muestra en el escenario observado (rutas primarias de T3).
 const res = fs.readFileSync(path.join(R, 'resultados', 'resultados.csv'), 'utf8').trim().split('\n');
 const hc = res[0].split(',');
@@ -91,12 +92,29 @@ L.push(`\\newcommand{\\KosUnica}{${(ke.unica).toFixed(3).replace('.', '{,}')}}`,
 const t4r = kc.t4r_vs_t4_reactiva;
 L.push(`\\newcommand{\\KosTcuatroRMedia}{${pt(t4r.media, 2)}}`, `\\newcommand{\\KosTcuatroRICinf}{${pt(t4r.ic95[0], 2)}}`, `\\newcommand{\\KosTcuatroRICsup}{${pt(t4r.ic95[1], 2)}}`,
   `\\newcommand{\\KosTcuatroRGana}{${pc(t4r.frac_gana)}}`);
-const variantesRad = [kos, ...['_z05', '_z2', '_i05', '_i2'].map((s) => { try { return J(`comparacion_kosior${s}.json`); } catch { return null; } }).filter(Boolean)];
-const dif = (f) => variantesRad.flatMap((v) => Object.values(v.escenarios).map(f));
-const redR = dif((r) => r.respaldo - r.unica), selR = dif((r) => r.t4 - r.respaldo), repR = dif((r) => r.replanteo - r.respaldo);
-L.push(`\\newcommand{\\RadRedMin}{${pt(Math.min(...redR))}}`, `\\newcommand{\\RadRedMax}{${pt(Math.max(...redR))}}`,
-  `\\newcommand{\\RadSelMin}{${pt(Math.min(...selR))}}`, `\\newcommand{\\RadSelMax}{${pt(Math.max(...selR))}}`,
-  `\\newcommand{\\RadReplMin}{${pt(Math.min(...repR))}}`, `\\newcommand{\\RadReplMax}{${pt(Math.max(...repR))}}`);
+const leerVar = (suf) => { try { return J(`comparacion_kosior${suf}.json`); } catch { return null; } };
+// Familias de sensibilidad: redundancia (respaldo − ruta única), selección (T4 − respaldo) y replanteo (replanteo − respaldo)
+// sobre los tres escenarios fijos de la base y de cada variante.
+const familia = (nombre, sufijos, incluirBase = true) => {
+  const vs = [...(incluirBase ? [kos] : []), ...sufijos.map(leerVar).filter(Boolean)];
+  const dif = (f) => vs.flatMap((v) => Object.values(v.escenarios).map(f));
+  const redR = dif((r) => r.respaldo - r.unica), selR = dif((r) => r.t4 - r.respaldo), repR = dif((r) => r.replanteo - r.respaldo);
+  L.push(`\\newcommand{\\${nombre}RedMin}{${pt(Math.min(...redR))}}`, `\\newcommand{\\${nombre}RedMax}{${pt(Math.max(...redR))}}`,
+    `\\newcommand{\\${nombre}SelMin}{${pt(Math.min(...selR))}}`, `\\newcommand{\\${nombre}SelMax}{${pt(Math.max(...selR))}}`,
+    `\\newcommand{\\${nombre}ReplMin}{${pt(Math.min(...repR))}}`, `\\newcommand{\\${nombre}ReplMax}{${pt(Math.max(...repR))}}`);
+};
+familia('Rad', ['_z05', '_z2', '_i05', '_i2']);
+familia('Ev', ['_ev0', '_ev05', '_ev2']);
+familia('Bb', ['_b0', '_b025', '_b075']);
+familia('Lm', ['_lmax'], false);
+{
+  // Sin eventos zonales (media 0): la redundancia aporta sólo por las fallas independientes por arista.
+  const v0 = leerVar('_ev0');
+  if (v0) { const d = Object.values(v0.escenarios).map((r) => r.respaldo - r.unica); L.push(`\\newcommand{\\EvCeroRedMin}{${pt(Math.min(...d))}}`, `\\newcommand{\\EvCeroRedMax}{${pt(Math.max(...d))}}`); }
+  // Éxito de la ruta única y del respaldo en los escenarios fijos de la base (para el comentario del escenario nominal).
+  const e = kos.escenarios;
+  L.push(`\\newcommand{\\KosNominalUnica}{${e.nominal.unica.toFixed(3).replace('.', '{,}')}}`, `\\newcommand{\\KosNominalReplanteo}{${e.nominal.replanteo.toFixed(3).replace('.', '{,}')}}`);
+}
 // Geometría de la pluma modelada (alcance vertical y ancho): experimentos/pluma_geometria.cjs.
 const pg = J('pluma_geometria.json');
 const alc = Object.fromEntries(pg.sensibilidad_elevacion_pluma.map((r) => [r.dh, r]));
@@ -107,7 +125,15 @@ L.push(`\\newcommand{\\PlSobreCero}{${(100 - alc[0].pct_alcanzable).toFixed(1).r
   `\\newcommand{\\PlFwhmMin}{${km1(Math.min(...fwD))}}`, `\\newcommand{\\PlFwhmMax}{${km1(Math.max(...fwD))}}`,
   `\\newcommand{\\PlRazonMin}{${Math.round(100 * Math.min(...razon))}}`, `\\newcommand{\\PlRazonMax}{${Math.round(100 * Math.max(...razon))}}`,
   `\\newcommand{\\PlVecMin}{${km1(Math.min(...vec))}}`, `\\newcommand{\\PlVecMax}{${km1(Math.max(...vec))}}`,
-  `\\newcommand{\\PlCasosPluma}{${pg.casos_con_pluma.toLocaleString('en-US').replace(',', '\\,')}}`);
+  `\\newcommand{\\PlCasosPluma}{${pg.casos_con_pluma.toLocaleString('en-US').replace(',', '\\,')}}`,
+  ...[[0, 'Cero'], [50, 'Cincuenta'], [100, 'Cien'], [200, 'Doscientos']].map(([d, n]) => `\\newcommand{\\PlCap${n}}{${alc[d].pct_captura_perfil.toFixed(1).replace('.', ',')}~\\%}`),
+  `\\newcommand{\\PlCapSuelo}{${alc[0].pct_captura_suelo.toFixed(1).replace('.', ',')}~\\%}`, `\\newcommand{\\PlCapCrucero}{${alc[0].pct_captura_crucero.toFixed(1).replace('.', ',')}~\\%}`);
+// Peso de las amenazas a la muestra frente a las tasas supuestas (sensibilidad_muestra.cjs).
+try {
+  const sm = J('sensibilidad_muestra.json').filas;
+  const pm = (e) => sm.find((x) => x.escala === e).peso_medio;
+  L.push(`\\newcommand{\\MuPesoMin}{${Math.round(100 * pm(0.5))}}`, `\\newcommand{\\MuPesoMax}{${Math.round(100 * pm(2))}~\\%}`);
+} catch (e) { /* aún sin correr */ }
 const porK = Object.fromEntries(ks.map((x) => [x.k_vecinos, x]));
 const nk = ['', '', '', 'Tres', 'Cuatro', 'Cinco', 'Seis'];
 Object.entries(porK).forEach(([k, x]) => {

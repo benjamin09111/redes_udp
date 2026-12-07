@@ -4,14 +4,14 @@ Casos estación-hora (ERA5 2024–2025, cada 2 h, 8 estaciones): 49384. Columna 
 
 ## Alcance vertical según la elevación de la pluma (Δh sobre la altura física de la chimenea)
 
-| Δh (m) | Casos con pluma | Sólo sobre 120 m | Núcleo sobre 120 m (cola bajo la cota) | Núcleo alcanzable (0–120 m) |
-|---:|---:|---:|---:|---:|
-| 0 | 12457 | 0.1 % | 0.4 % | 99.6 % |
-| 50 | 12407 | 5.7 % | 10.8 % | 83.5 % |
-| 100 | 12384 | 19.2 % | 28.1 % | 52.7 % |
-| 200 | 12356 | 47.6 % | 28.8 % | 23.6 % |
+| Δh (m) | Casos con pluma | Sólo sobre 120 m | Núcleo sobre 120 m (cola bajo la cota) | Núcleo alcanzable (0–120 m) | Captura del núcleo: estación (3 m) | Sólo 120 m | Perfil 40/80/120 m |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0 | 12457 | 0.1 % | 0.4 % | 99.6 % | 57.5 % | 89.9 % | 99.5 % |
+| 50 | 12407 | 5.7 % | 10.8 % | 83.5 % | 40.6 % | 83.6 % | 83.6 % |
+| 100 | 12384 | 19.2 % | 28.1 % | 52.7 % | 31.5 % | 52.8 % | 52.8 % |
+| 200 | 12356 | 47.6 % | 28.8 % | 23.6 % | 13.3 % | 23.7 % | 23.7 % |
 
-Δh = 0 es el modelo base (sin elevación por flotabilidad); los demás valores acotan su efecto.
+Δh = 0 es el modelo base (sin elevación por flotabilidad); los demás valores acotan su efecto. La captura se mide frente al máximo de la columna 2–400 m, sin condicionar a que la pluma esté bajo 120 m (a diferencia de tradeoff_altura).
 
 ## Ancho a media altura de la pluma (FWHM = 2,355·σy) a la distancia de la chimenea activa más cercana
 

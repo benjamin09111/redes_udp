@@ -36,7 +36,7 @@ const FWHM = 2 * Math.sqrt(2 * Math.log(2));
 const DELTAS = [0, 50, 100, 200];
 function alcance(dh) {
   const F = fuentes.map((f) => ({ ...f, H: f.alturaChimenea + dh }));
-  const cuenta = { total: 0, sin_pluma: 0, solo_sobre_120: 0, nucleo_sobre_120: 0, alcanzable: 0 };
+  const cuenta = { total: 0, sin_pluma: 0, solo_sobre_120: 0, nucleo_sobre_120: 0, alcanzable: 0, cap_suelo: 0, cap_crucero: 0, cap_tres: 0 };
   for (let i = 0; i < era5.time.length; i += 2) {
     const blh = era5.boundary_layer_height[i];
     if (blh == null || era5.wind_speed_10m[i] < 0.5) continue;
@@ -47,6 +47,10 @@ function alcance(dh) {
       const cmaxExt = Math.max(...col);
       cuenta.total++;
       if (cmaxExt <= 1e-12) { cuenta.sin_pluma++; continue; }
+      const mide = (niv) => Math.max(...niv.map((z) => Motor.concentracion(F, d.coord, z, met)));
+      if (mide([cfg.pluma.altura_toma_sinca_m]) >= 0.5 * cmaxExt) cuenta.cap_suelo++;
+      if (mide([120]) >= 0.5 * cmaxExt) cuenta.cap_crucero++;
+      if (mide(cfg.perfil_vertical.niveles_m) >= 0.5 * cmaxExt) cuenta.cap_tres++;
       const cmax120 = Math.max(...col.filter((_, k) => COL_EXT[k] <= COTA));
       if (cmax120 <= 1e-12) { cuenta.solo_sobre_120++; continue; }
       if (cmax120 < 0.5 * cmaxExt) cuenta.nucleo_sobre_120++; else cuenta.alcanzable++;
@@ -54,7 +58,7 @@ function alcance(dh) {
   }
   const conPluma = cuenta.total - cuenta.sin_pluma;
   const pc = (x) => +(100 * x / conPluma).toFixed(1);
-  return { dh, ...cuenta, con_pluma: conPluma, pct_solo_sobre_120: pc(cuenta.solo_sobre_120), pct_nucleo_sobre_120: pc(cuenta.nucleo_sobre_120), pct_alcanzable: pc(cuenta.alcanzable) };
+  return { dh, ...cuenta, con_pluma: conPluma, pct_solo_sobre_120: pc(cuenta.solo_sobre_120), pct_nucleo_sobre_120: pc(cuenta.nucleo_sobre_120), pct_alcanzable: pc(cuenta.alcanzable), pct_captura_suelo: pc(cuenta.cap_suelo), pct_captura_crucero: pc(cuenta.cap_crucero), pct_captura_perfil: pc(cuenta.cap_tres) };
 }
 const sensDh = DELTAS.map((dh) => { const r = alcance(dh); console.error(`  Δh = ${dh} m: alcanzable ${r.pct_alcanzable} % de ${r.con_pluma} casos con pluma`); return r; });
 const cuenta = sensDh[0];
@@ -84,9 +88,9 @@ const nl = '\n';
 const md = ['# Geometría de la pluma modelada: alcance vertical y ancho' + nl,
   `Casos estación-hora (ERA5 2024–2025, cada 2 h, ${destinos.length} estaciones): ${cuenta.total}. Columna extendida 2–400 m; cota máxima del UAV ${COTA} m (DAN 151).` + nl,
   '## Alcance vertical según la elevación de la pluma (Δh sobre la altura física de la chimenea)' + nl,
-  '| Δh (m) | Casos con pluma | Sólo sobre 120 m | Núcleo sobre 120 m (cola bajo la cota) | Núcleo alcanzable (0–120 m) |', '|---:|---:|---:|---:|---:|',
-  ...sensDh.map((r) => `| ${r.dh} | ${r.con_pluma} | ${r.pct_solo_sobre_120} % | ${r.pct_nucleo_sobre_120} % | ${r.pct_alcanzable} % |`),
-  nl + 'Δh = 0 es el modelo base (sin elevación por flotabilidad); los demás valores acotan su efecto.' + nl,
+  '| Δh (m) | Casos con pluma | Sólo sobre 120 m | Núcleo sobre 120 m (cola bajo la cota) | Núcleo alcanzable (0–120 m) | Captura del núcleo: estación (3 m) | Sólo 120 m | Perfil 40/80/120 m |', '|---:|---:|---:|---:|---:|---:|---:|---:|',
+  ...sensDh.map((r) => `| ${r.dh} | ${r.con_pluma} | ${r.pct_solo_sobre_120} % | ${r.pct_nucleo_sobre_120} % | ${r.pct_alcanzable} % | ${r.pct_captura_suelo} % | ${r.pct_captura_crucero} % | ${r.pct_captura_perfil} % |`),
+  nl + 'Δh = 0 es el modelo base (sin elevación por flotabilidad); los demás valores acotan su efecto. La captura se mide frente al máximo de la columna 2–400 m, sin condicionar a que la pluma esté bajo 120 m (a diferencia de tradeoff_altura).' + nl,
   '## Ancho a media altura de la pluma (FWHM = 2,355·σy) a la distancia de la chimenea activa más cercana' + nl,
   '| Estación | Distancia a la fuente (m) | FWHM clase C (m) | FWHM clase D (m) | FWHM clase E (m) | Vecina más cercana (m) | FWHM(D) / vecina |', '|---|---:|---:|---:|---:|---:|---:|',
   ...anchos.map((a) => `| ${a.estacion} | ${a.distancia_fuente_m} | ${a.fwhm_m.C} | ${a.fwhm_m.D} | ${a.fwhm_m.E} | ${a.vecino_m} | ${a.razon_fwhm_D_vecino} |`),

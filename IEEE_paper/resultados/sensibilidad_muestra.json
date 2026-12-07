@@ -1,0 +1,32 @@
+{
+ "descripcion": "Peso de las amenazas a la muestra en el escenario observado al escalar λ_humedad y λ_lluvia",
+ "filas": [
+  {
+   "escala": 0.5,
+   "n_estaciones": 6,
+   "peso_medio": 0.474387390957239,
+   "peso_min": 0.3578568070734798,
+   "peso_max": 0.6570852622865382,
+   "falla_muestra": 0.06111728185454527,
+   "falla_total": 0.13543580131057023
+  },
+  {
+   "escala": 1,
+   "n_estaciones": 6,
+   "peso_medio": 0.63346924334168,
+   "peso_min": 0.5270906404994947,
+   "peso_max": 0.7930615005046334,
+   "falla_muestra": 0.11742108542500933,
+   "falla_total": 0.1854794216159051
+  },
+  {
+   "escala": 2,
+   "n_estaciones": 6,
+   "peso_medio": 0.7513575333165817,
+   "peso_min": 0.5929636275704417,
+   "peso_max": 0.8845892907537604,
+   "falla_muestra": 0.21426694752303246,
+   "falla_total": 0.2755809320333693
+  }
+ ]
+}
